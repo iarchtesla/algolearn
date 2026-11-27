@@ -1,73 +1,58 @@
 /* ==================================================================
    Fun & Visual Algorithms Learning Studio — Frontend (vanilla JS)
+   ------------------------------------------------------------------
+   Flow:
+     Home view  ->  pick an algorithm  ->  workspace auto-loads its
+     default example and runs it  ->  step through / auto-play
+     ->  final step reveals the result + complete solution code.
    ================================================================== */
 
 /* ---- Global state ---- */
 let currentRunId = null;
 let currentAlgoKey = null;
+let currentRunResult = null;
 let autoId = null;
 let autoPaused = false;
-const RUN_STORE = {}; // local mirror of the last few steps (optional)
+let algorithmsMeta = {};
+let presetsByAlgo = {};
 
 /* ---- Pointer chip colours (named pointers from Python traces) ---- */
 const PTR_COLORS = {
-  key: 'var(--ptr-key)', i: 'var(--ptr-i)', j: 'var(--ptr-j)',
-  beg: 'var(--ptr-beg)', mid: 'var(--ptr-mid)', end: 'var(--ptr-end)',
-  low: 'var(--ptr-low)', high: 'var(--ptr-high)',
-  p: 'var(--ptr-p)', q: 'var(--ptr-q)', r: 'var(--ptr-r)',
-  current: 'var(--ptr-current)', neighbour: 'var(--ptr-neighbour)',
-  pass: 'var(--muted)', swapped: 'var(--danger)', depth: 'var(--muted)',
-  start: 'var(--accent)', target: 'var(--accent)',
-  left_sum: 'var(--ptr-low)', right_sum: 'var(--ptr-high)',
-  cross_sum: 'var(--warning)', winner: 'var(--accent)',
+  key: "#2563eb", i: "#dc2626", j: "#16a34a",
+  beg: "#f59e0b", mid: "#7c3aed", end: "#dc2626",
+  low: "#0891b2", high: "#db2777",
+  p: "#f59e0b", q: "#7c3aed", r: "#dc2626",
+  current: "#2563eb", neighbour: "#16a34a",
+  start: "#2563eb", target: "#db2777",
+  left_sum: "#0891b2", right_sum: "#db2777",
+  left_low: "#0e7490", left_high: "#0e7490",
+  right_low: "#be185d", right_high: "#be185d",
+  max_left: "#0e7490", max_right: "#be185d",
+  cross_sum: "#d97706", winner: "#2563eb",
+  sum: "#7c3aed", total: "#475569", result: "#15803d",
+  k: "#7c3aed", depth: "#475569", pass: "#475569", swapped: "#dc2626",
 };
 
-/* ---- Fallback presets (overridden by /presets from the backend) ---- */
-const PRESET_DATA = {
-  insertion_sort: [
-    { name: "Lecture example (slide 7)", input: "31, 41, 59, 26, 41, 58", extra: "{}" },
-    { name: "Small hand-sorted cards", input: "5, 2, 4, 1, 3", extra: "{}" },
-    { name: "Already sorted (best case)", input: "1, 2, 3, 4, 5", extra: "{}" },
-    { name: "Reverse sorted (worst case)", input: "5, 4, 3, 2, 1", extra: "{}" },
-  ],
-  bubble_sort: [
-    { name: "Swapped early-exit example", input: "5, 1, 4, 2, 8", extra: "{}" },
-    { name: "Nearly sorted", input: "2, 1, 3, 4, 5", extra: "{}" },
-    { name: "Reverse sorted", input: "5, 4, 3, 2, 1", extra: "{}" },
-  ],
-  merge_sort: [
-    { name: "Lecture style example", input: "38, 27, 43, 3, 9, 82, 10", extra: "{}" },
-    { name: "Small unsorted", input: "12, 11, 13, 5, 6, 7", extra: "{}" },
-  ],
+/* ---- Extra input fields per algorithm ---- */
+const EXTRA_FIELD_DEFS = {
   binary_search: [
-    { name: "Lecture style sorted list", input: "1, 3, 5, 7, 9, 11, 13, 15", extra: "{ \"target\": 9 }" },
-    { name: "Target at the end", input: "2, 4, 6, 8, 10, 12", extra: "{ \"target\": 12 }" },
-    { name: "Target missing", input: "2, 4, 6, 8, 10, 12", extra: "{ \"target\": 5 }" },
+    { id: "extra-target", key: "target", label: "Target value", type: "number", placeholder: "e.g. 9" },
   ],
   bfs: [
-    { name: "Simple undirected graph", input: "{\"0\": [1, 2], \"1\": [0, 3, 4], \"2\": [0, 4], \"3\": [1, 5], \"4\": [1, 2, 5], \"5\": [3, 4]}", extra: "{}" },
-    { name: "Binary tree as graph", input: "{\"1\": [2, 3], \"2\": [1, 4, 5], \"3\": [1, 6, 7], \"4\": [2], \"5\": [2], \"6\": [3], \"7\": [3]}", extra: "{}" },
+    { id: "extra-start", key: "start", label: "Start node", type: "number", placeholder: "e.g. 0" },
   ],
   dfs: [
-    { name: "Simple undirected graph", input: "{\"0\": [1, 2], \"1\": [0, 3, 4], \"2\": [0, 4], \"3\": [1, 5], \"4\": [1, 2, 5], \"5\": [3, 4]}", extra: "{}" },
-    { name: "Binary tree as graph", input: "{\"1\": [2, 3], \"2\": [1, 4, 5], \"3\": [1, 6, 7], \"4\": [2], \"5\": [2], \"6\": [3], \"7\": [3]}", extra: "{}" },
-  ],
-  max_subarray_dc: [
-    { name: "Lecture style array", input: "13, -3, -25, 20, -3, -16, -23, 18, 20, -7, 12", extra: "{}" },
-    { name: "All negatives", input: "-2, -3, -1, -5", extra: "{}" },
-    { name: "Simple positive array", input: "1, 2, 3, 4, 5", extra: "{}" },
-  ],
-  max_profit_stock: [
-    { name: "Volatile Chemical Corporation (lecture slide 50)", input: "100, 113, 110, 85, 105, 102, 86, 63, 81, 101, 94, 106, 94, 78, 96", extra: "{}" },
-    { name: "Small example", input: "7, 1, 5, 3, 6, 4", extra: "{}" },
-    { name: "Falling prices", input: "5, 4, 3, 2, 1", extra: "{}" },
+    { id: "extra-start", key: "start", label: "Start node", type: "number", placeholder: "e.g. 0" },
   ],
 };
 
 /* ---- DOM references ---- */
-const sidebar = document.getElementById("sidebar");
-const placeholder = document.getElementById("placeholder");
-const algoUi = document.getElementById("algo-ui");
+const homeView = document.getElementById("home-view");
+const algoWorkspace = document.getElementById("algo-workspace");
+const algoGrid = document.getElementById("algo-grid");
+const backToHomeBtn = document.getElementById("back-to-home-btn");
+const workspaceTitle = document.querySelector(".workspace-header .algo-name");
+const workspaceBadge = document.querySelector(".workspace-header .algo-category-badge");
 const complexityGrid = document.getElementById("complexity-grid");
 const presetSelect = document.getElementById("preset-select");
 const customTextarea = document.getElementById("custom-input");
@@ -95,6 +80,8 @@ const orderTrail = document.getElementById("order-trail");
 const variablesDisplay = document.getElementById("variables-display");
 const resultPanel = document.getElementById("result-panel");
 const resultOutput = document.getElementById("result-output");
+const solutionCodePanel = document.getElementById("solution-code-panel");
+const solutionCodeOutput = document.getElementById("solution-code-output");
 const toastContainer = document.getElementById("toast-container");
 
 /* ---- Helpers ---- */
@@ -110,92 +97,217 @@ function showToast(message, kind = "info") {
   t.className = `toast ${kind}`;
   t.textContent = message;
   toastContainer.appendChild(t);
-  setTimeout(() => { t.style.opacity = "0"; setTimeout(() => t.remove(), 300); }, 2500);
+  setTimeout(() => {
+    t.style.opacity = "0";
+    setTimeout(() => t.remove(), 300);
+  }, 3000);
 }
 
-/* ---- API ---- */
 async function api(url, options = {}) {
   const resp = await fetch(url, options);
   if (!resp.ok) {
-    const txt = await resp.text();
-    throw new Error(`${resp.status} ${resp.statusText}: ${txt}`);
+    let detail = "";
+    try {
+      const body = await resp.json();
+      detail = body.error || body.message || JSON.stringify(body);
+    } catch (_) {
+      detail = await resp.text();
+    }
+    throw new Error(detail || `${resp.status} ${resp.statusText}`);
   }
   return resp.json();
 }
 
-/* ---- Build sidebar from /algorithms ---- */
-async function init() {
-  try {
-    const meta = await api("/algorithms");
-    buildSidebar(meta);
-  } catch (e) {
-    showToast("Could not load algorithm list from the server.", "error");
-    console.error(e);
-  }
-}
+/* ==================================================================
+   Home view
+   ================================================================== */
+const CATEGORY_ORDER = ["Sorting", "Searching", "Graph Traversal", "Maximum Subarray"];
+const CATEGORY_ACCENT = {
+  Sorting: "#4f46e5",
+  Searching: "#059669",
+  "Graph Traversal": "#d97706",
+  "Maximum Subarray": "#0891b2",
+};
 
-function buildSidebar(meta) {
+function renderHomeView(meta) {
   const categories = {};
   for (const [key, m] of Object.entries(meta)) {
-    if (!categories[m.category]) categories[m.category] = [];
-    categories[m.category].push({ key, ...m });
+    (categories[m.category] = categories[m.category] || []).push({ key, ...m });
   }
 
-  const categoryOrder = ["Sorting", "Searching", "Graph Traversal", "Maximum Subarray"];
+  const ordered = [
+    ...CATEGORY_ORDER.filter((c) => categories[c]),
+    ...Object.keys(categories).filter((c) => !CATEGORY_ORDER.includes(c)),
+  ];
+
   let html = "";
-
-  for (const cat of categoryOrder) {
-    const items = categories[cat] || [];
-    if (!items.length) continue;
-    html += `<div class="category"><h3>${escapeHtml(cat)}</h3><ul>`;
-    for (const item of items) {
+  for (const cat of ordered) {
+    const accent = CATEGORY_ACCENT[cat] || "#2563eb";
+    html += `<section class="home-category">
+      <h3 class="home-category-title"><span class="dot" style="background:${accent}"></span>${escapeHtml(cat)}</h3>
+      <div class="algo-subgrid">`;
+    for (const item of categories[cat]) {
       html += `
-        <li data-algo="${escapeHtml(item.key)}" data-category="${escapeHtml(cat)}">
-          <span>${escapeHtml(item.name)}</span>
-          <span class="badge">${escapeHtml(item.input_type)}</span>
-        </li>`;
+        <article class="algo-card" data-algo="${escapeHtml(item.key)}" style="border-left-color:${accent}"
+                 role="button" tabindex="0" aria-label="Open ${escapeHtml(item.name)}">
+          <h3>${escapeHtml(item.name)}</h3>
+          <p>${escapeHtml(item.description || "")}</p>
+          <div class="complexity">⏱ ${escapeHtml(item.complexity_summary || "")}</div>
+          <div class="example">e.g. ${escapeHtml(item.example || "")}</div>
+          <span class="card-cta">Open workspace →</span>
+        </article>`;
     }
-    html += `</ul></div>`;
+    html += `</div></section>`;
+  }
+  algoGrid.innerHTML = html;
+}
+
+function showHome() {
+  stopAuto();
+  currentRunId = null;
+  currentAlgoKey = null;
+  currentRunResult = null;
+  algoWorkspace.classList.add("hidden");
+  homeView.classList.remove("hidden");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+/* ==================================================================
+   Workspace setup
+   ================================================================== */
+async function selectAlgorithm(algoKey) {
+  const meta = algorithmsMeta[algoKey];
+  if (!meta) {
+    showToast(`Unknown algorithm "${algoKey}".`, "error");
+    return;
   }
 
-  // Outline / bonus section (topics mentioned only in outlines)
-  html += `
-    <div class="category"><h3>Lecture Outline (Bonus)</h3><ul>
-      <li class="outline" title="Mentioned in lecture outline; no full pseudocode in slide body">Dijkstra's Algorithm</li>
-      <li class="outline" title="Mentioned in lecture outline; no full pseudocode in slide body">N-Queens Problem</li>
-      <li class="outline" title="Mentioned in lecture outline; no full pseudocode in slide body">Greedy / Coin Change</li>
-      <li class="outline" title="Requested in brief; not found as a full problem in the slide text">Roof Holes / Boards binary-search + greedy</li>
-    </ul></div>`;
-
-  sidebar.innerHTML = html;
-
-  // Click delegation
-  sidebar.addEventListener("click", (e) => {
-    const li = e.target.closest("li[data-algo]");
-    if (!li) return;
-    sidebar.querySelectorAll("li.active").forEach(el => el.classList.remove("active"));
-    li.classList.add("active");
-    selectAlgorithm(li.dataset.algo);
-  });
-}
-
-/* ---- Select & run an algorithm ---- */
-async function selectAlgorithm(algoKey) {
+  stopAuto();
   currentAlgoKey = algoKey;
-  document.documentElement.dataset.currentAlgo = algoKey;
+  currentRunId = null;
+  currentRunResult = null;
 
-  placeholder.classList.add("hidden");
-  algoUi.classList.remove("hidden");
+  homeView.classList.add("hidden");
+  algoWorkspace.classList.remove("hidden");
+  window.scrollTo({ top: 0, behavior: "smooth" });
 
-  populateAlgoUI(algoKey);
-  await executeRun(algoKey);
+  if (workspaceTitle) workspaceTitle.textContent = meta.name;
+  if (workspaceBadge) {
+    workspaceBadge.textContent = meta.category;
+    workspaceBadge.style.background = CATEGORY_ACCENT[meta.category] || "#2563eb";
+  }
+
+  // Complexity card
+  complexityGrid.innerHTML = `
+    <div><span class="k">Time</span>${escapeHtml(meta.complexity_summary || "—")}</div>
+    <div><span class="k">What it does</span>${escapeHtml(meta.description || "—")}</div>
+    <div><span class="k">Example</span><span class="mono">${escapeHtml(meta.example || "—")}</span></div>`;
+
+  // Extra fields (target / start node)
+  extraFieldsContainer.innerHTML = "";
+  (EXTRA_FIELD_DEFS[algoKey] || []).forEach((def) => {
+    const wrap = document.createElement("div");
+    wrap.className = "extra-field";
+    wrap.innerHTML = `<label for="${def.id}">${escapeHtml(def.label)}</label>
+      <input id="${def.id}" type="${def.type}" placeholder="${escapeHtml(def.placeholder)}">`;
+    extraFieldsContainer.appendChild(wrap);
+  });
+
+  // Presets from the backend
+  const presets = presetsByAlgo[algoKey] || [];
+  presetSelect.innerHTML = "";
+  presets.forEach((p, idx) => {
+    const opt = document.createElement("option");
+    opt.value = String(idx);
+    opt.textContent = p.name;
+    presetSelect.appendChild(opt);
+  });
+  if (presets.length === 0) {
+    presetSelect.innerHTML = '<option value="">(no presets)</option>';
+    presetSelect.disabled = true;
+    customTextarea.value = "";
+  } else {
+    presetSelect.disabled = false;
+    presetSelect.value = "0";
+    applyPreset(presets[0]);
+  }
+
+  hideResult();
+  // Auto-run the default example so Next / Auto Play work immediately.
+  await executeRun();
 }
 
-/* Execute current algorithm with current form values */
-async function executeRun(algoKey) {
-  if (!algoKey) return;
+function applyPreset(preset) {
+  if (!preset) return;
+  const input = preset.input;
+  if (typeof input === "string") customTextarea.value = input;
+  else if (Array.isArray(input)) customTextarea.value = input.join(", ");
+  else customTextarea.value = JSON.stringify(input);
+
+  (EXTRA_FIELD_DEFS[currentAlgoKey] || []).forEach((def) => {
+    const el = document.getElementById(def.id);
+    if (!el) return;
+    const v = preset[def.key];
+    el.value = v === undefined || v === null ? "" : v;
+  });
+
+  // Sensible default so Run works right away even if a preset omits it.
+  const startEl = document.getElementById("extra-start");
+  if (startEl && startEl.value === "") startEl.value = "0";
+}
+
+function readExtraFields() {
+  const extra = {};
+  (EXTRA_FIELD_DEFS[currentAlgoKey] || []).forEach((def) => {
+    const el = document.getElementById(def.id);
+    if (!el) return;
+    const raw = (el.value || "").trim();
+    if (raw !== "") extra[def.key] = Number(raw);
+  });
+  return extra;
+}
+
+function buildPayload() {
+  const algoKey = currentAlgoKey;
+  const raw = (customTextarea.value || "").trim();
+  if (!raw) throw new Error("Please provide input or choose a preset example.");
+
+  const extra = readExtraFields();
+
+  if (algoKey === "binary_search" && extra.target === undefined) {
+    throw new Error("Please enter a target value for Binary Search.");
+  }
+  if ((algoKey === "bfs" || algoKey === "dfs") && extra.start === undefined) {
+    extra.start = 0;
+  }
+
+  let inputValues;
+  if (algoKey === "bfs" || algoKey === "dfs") {
+    try {
+      inputValues = JSON.parse(raw);
+    } catch (_) {
+      throw new Error('Graph input must be valid JSON, e.g. {"0": [1, 2], "1": [0]}');
+    }
+    if (typeof inputValues !== "object" || Array.isArray(inputValues)) {
+      throw new Error("Graph input must be a JSON object mapping nodes to neighbour lists.");
+    }
+  } else {
+    inputValues = raw
+      .split(",")
+      .map((s) => Number(s.trim()))
+      .filter((n) => !Number.isNaN(n));
+    if (inputValues.length === 0) throw new Error("Please enter at least one numeric value.");
+  }
+
+  return { algorithm: algoKey, input: inputValues, ...extra };
+}
+
+async function executeRun() {
+  if (!currentAlgoKey) return;
+  stopAuto();
+  hideResult();
   try {
-    const payload = buildPayload(algoKey);
+    const payload = buildPayload();
     const data = await api("/run", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -203,499 +315,502 @@ async function executeRun(algoKey) {
     });
     initRunFromServer(data);
   } catch (e) {
-    showToast("Error starting algorithm: " + e.message, "error");
+    showToast("Error: " + e.message, "error");
+    stepViewer.classList.add("hidden");
   }
 }
 
-/* Populate complexity + presets + extra fields */
-function populateAlgoUI(algoKey) {
-  const presets = PRESET_DATA[algoKey] || [];
-  presetSelect.innerHTML = '<option value="">-- Select a preset --</option>';
-  presets.forEach(p => {
-    const opt = document.createElement("option");
-    opt.value = JSON.stringify({ input: p.input, extra: p.extra });
-    opt.textContent = p.name;
-    presetSelect.appendChild(opt);
-  });
-
-  extraFieldsContainer.innerHTML = "";
-  const defs = EXTRA_FIELD_DEFS[algoKey] || [];
-  defs.forEach(def => {
-    const div = document.createElement("div");
-    div.className = "extra-field";
-    div.innerHTML = `
-      <label for="${def.id}" style="display:block;font-size:0.8rem;margin-bottom:0.2rem;color:var(--muted);">${def.label}</label>
-      <input id="${def.id}" type="${def.type}" placeholder="${def.placeholder}" style="width:110px;padding:0.5rem;border:1px solid var(--border);border-radius:8px;font-family:ui-monospace,monospace;background:#fff;">
-    `;
-    extraFieldsContainer.appendChild(div);
-  });
-
-  stepViewer.classList.add("hidden");
-  resultPanel.classList.add("hidden");
-
-  if (presets.length > 0) {
-    presetSelect.selectedIndex = 1;
-    applyPreset(presets[0]);
-  } else {
-    presetSelect.selectedIndex = 0;
-    customTextarea.value = "";
-  }
-}
-
-function applyPreset(preset) {
-  if (!preset) { customTextarea.value = ""; return; }
-  customTextarea.value = preset.input || "";
-  const extra = JSON.parse(preset.extra || "{}");
-  const defs = EXTRA_FIELD_DEFS[currentAlgoKey] || [];
-  defs.forEach(def => {
-    const el = document.getElementById(def.id);
-    if (!el) return;
-    const key = def.id === "extra-target" ? "target" : def.id === "extra-start" ? "start" : def.id;
-    if (extra[key] !== undefined) el.value = extra[key];
-  });
-}
-
-/* Build JSON payload for /run */
-function buildPayload(algoKey) {
-  const rawInput = (customTextarea.value || "").trim();
-  if (!rawInput) throw new Error("Please provide input or choose a preset.");
-
-  const extra = {};
-  const domExtra = extraFieldsContainer.querySelectorAll("input");
-  domExtra.forEach(inp => {
-    const key = inp.id === "extra-target" ? "target" : inp.id === "extra-start" ? "start" : inp.id;
-    if (inp.type === "number") extra[key] = Number(inp.value);
-    else extra[key] = inp.value;
-  });
-
-  if (algoKey === "binary_search" && (extra.target === undefined || Number.isNaN(extra.target))) {
-    throw new Error("Please enter a target value for Binary Search.");
-  }
-  if ((algoKey === "bfs" || algoKey === "dfs") && (extra.start === undefined || Number.isNaN(extra.start))) {
-    extra.start = 0;
-  }
-
-  let inputValues;
-  if (algoKey === "bfs" || algoKey === "dfs") {
-    try { inputValues = JSON.parse(rawInput); } catch (_) {
-      throw new Error("Graph input must be valid JSON, e.g. {\"0\": [1, 2], \"1\": [0]}");
-    }
-  } else {
-    inputValues = rawInput.split(",").map(s => Number(s.trim())).filter(n => !isNaN(n));
-    if (inputValues.length === 0) throw new Error("Please enter at least one numeric value.");
-  }
-
-  return { algorithm: algoKey, input: inputValues, ...extra };
-}
-
-/* ---- Initialize run from /run response ---- */
+/* ==================================================================
+   Run / step state
+   ================================================================== */
 function initRunFromServer(data) {
   currentRunId = data.run_id;
-  totalStepsEl.textContent = (data.steps_total || 0) + 1;
-  currentStepEl.textContent = 1;
+  currentRunResult = data.result;
+  currentStepEl.textContent = "1";
+  totalStepsEl.textContent = String((data.steps_total || 0) + 1);
+  stepViewer.classList.remove("hidden");
+  hideResult();
+
+  const isFinal = (data.steps_total || 0) === 0;
+  renderStep(data.step, isFinal);
+
   prevBtn.disabled = true;
-  nextBtn.disabled = data.steps_total <= 0;
-  autoBtn.disabled = false;
+  nextBtn.disabled = isFinal;
+  autoBtn.disabled = isFinal;
   pauseBtn.disabled = true;
   resetBtn.disabled = false;
-
-  RUN_STORE[currentRunId] = { steps: [], current_idx: 0 };
-
-  if (data.steps && data.steps.length > 0) {
-    RUN_STORE[currentRunId].steps = [data.steps];
-    renderStep(data.steps[0]);
-  } else if (data.step) {
-    RUN_STORE[currentRunId].steps = [data.step];
-    renderStep(data.step);
-  }
-
-  resultOutput.textContent = JSON.stringify(data.result, null, 2);
-  resultPanel.classList.remove("hidden");
-  stepViewer.classList.remove("hidden");
-
-  prevBtn.disabled = true;
-  nextBtn.disabled = false;
-  autoBtn.disabled = false;
+  autoBtn.textContent = "⏯ Auto Play";
 }
 
-/* ---- Navigation ---- */
+function hideResult() {
+  resultPanel.classList.add("hidden");
+  solutionCodePanel.classList.add("hidden");
+}
+
 async function stepForward() {
-  if (!currentRunId) return;
-  const data = await api(`/next/${currentRunId}`);
-  RUN_STORE[currentRunId].current_idx = data.step_idx;
-  if (data.step) RUN_STORE[currentRunId].steps.push(data.step);
-  renderStep(data.step);
-  prevBtn.disabled = data.step_idx === 0;
-  nextBtn.disabled = data.finished;
-  autoBtn.disabled = data.finished;
-  pauseBtn.disabled = data.finished;
-  currentStepEl.textContent = data.step_idx + 1;
-  return data;
+  if (!currentRunId) return null;
+  try {
+    const data = await api(`/next/${currentRunId}`);
+    currentStepEl.textContent = String(data.step_idx + 1);
+    renderStep(data.step, data.finished);
+    prevBtn.disabled = data.step_idx === 0;
+    nextBtn.disabled = data.finished;
+    autoBtn.disabled = data.finished;
+    pauseBtn.disabled = data.finished;
+    if (data.finished) stopAuto();
+    return data;
+  } catch (e) {
+    showToast("Could not advance: " + e.message, "error");
+    stopAuto();
+    return null;
+  }
 }
 
 async function stepBack() {
   if (!currentRunId) return;
-  const data = await api(`/prev/${currentRunId}`);
-  RUN_STORE[currentRunId].current_idx = data.step_idx;
-  if (data.step) RUN_STORE[currentRunId].steps.push(data.step);
-  renderStep(data.step);
-  prevBtn.disabled = data.step_idx === 0;
-  nextBtn.disabled = false;
-  autoBtn.disabled = false;
-  pauseBtn.disabled = false;
-  currentStepEl.textContent = data.step_idx + 1;
+  try {
+    const data = await api(`/prev/${currentRunId}`);
+    currentStepEl.textContent = String(data.step_idx + 1);
+    renderStep(data.step, false);
+    prevBtn.disabled = data.step_idx === 0;
+    nextBtn.disabled = false;
+    autoBtn.disabled = false;
+    pauseBtn.disabled = true;
+  } catch (e) {
+    showToast("Could not go back: " + e.message, "error");
+  }
 }
 
 async function stepReset() {
   if (!currentRunId) return;
-  const data = await api(`/reset/${currentRunId}`);
-  RUN_STORE[currentRunId].current_idx = data.step_idx;
-  RUN_STORE[currentRunId].steps = [data.step];
-  renderStep(data.step);
-  prevBtn.disabled = true;
-  nextBtn.disabled = false;
-  autoBtn.disabled = false;
-  pauseBtn.disabled = true;
-  currentStepEl.textContent = 1;
+  try {
+    const data = await api(`/reset/${currentRunId}`);
+    currentStepEl.textContent = "1";
+    renderStep(data.step, false);
+    prevBtn.disabled = true;
+    nextBtn.disabled = false;
+    autoBtn.disabled = false;
+    pauseBtn.disabled = true;
+  } catch (e) {
+    showToast("Could not reset: " + e.message, "error");
+  }
 }
 
 /* ---- Auto play ---- */
 function stopAuto() {
-  if (autoId) { clearInterval(autoId); autoId = null; }
+  if (autoId) {
+    clearInterval(autoId);
+    autoId = null;
+  }
   autoPaused = false;
   autoBtn.textContent = "⏯ Auto Play";
-  autoBtn.disabled = false;
+  pauseBtn.textContent = "⏸ Pause";
   pauseBtn.disabled = true;
 }
 
 function toggleAuto() {
-  if (autoId) { stopAuto(); return; }
-  autoBtn.textContent = "⏹ Stop";
-  autoBtn.disabled = false;
-  pauseBtn.disabled = false;
+  if (autoId) {
+    stopAuto();
+    return;
+  }
   autoPaused = false;
+  autoBtn.textContent = "⏹ Stop";
+  pauseBtn.textContent = "⏸ Pause";
+  pauseBtn.disabled = false;
   autoId = setInterval(() => {
     if (autoPaused) return;
-    stepForward().then(d => {
-      if (d && d.finished) { stopAuto(); }
-    });
-  }, parseInt(speedSlider.value));
+    stepForward();
+  }, parseInt(speedSlider.value, 10));
 }
 
-/* ---- Render a single step ---- */
-function renderStep(step) {
-  // Story / plain-English explanation
-  const story = step.story || step.description || "No description.";
+/* ==================================================================
+   Rendering a single step
+   ================================================================== */
+function renderStep(step, isFinal) {
+  if (!step) return;
+
+  const story = step.story || "No description.";
   storyText.textContent = story;
-  storyChip.style.display = "block";
-  stepDescription.textContent = step.description || story;
+  storyChip.style.display = "inline-flex";
+  stepDescription.textContent = story;
 
-  // Variables
-  const vars = step.variables || {};
-  let varsHtml = "";
-  for (const [k, v] of Object.entries(vars)) {
-    if (["array","graph","order","queue","stack","call_stack","L","R"].includes(k)) continue;
-    varsHtml += `${escapeHtml(k)}: ${String(v).substring(0, 40)}\n`;
-  }
-  variablesDisplay.textContent = varsHtml || "(no variables)";
+  renderVariables(step);
 
-  const algo = document.documentElement.dataset.currentAlgo || "";
+  const algo = currentAlgoKey || "";
+  renderPointers(step);
 
-  // Pointer chips
-  pointerRow.innerHTML = "";
-  const ptr = step.pointers || {};
-  for (const [name, val] of Object.entries(ptr)) {
-    if (name === "graph" || name === "order" || name === "queue" || name === "stack" || name === "call_stack" || name === "visited") continue;
-    const color = PTR_COLORS[name] || "var(--accent)";
-    const chip = document.createElement("div");
-    chip.className = "ptr-chip";
-    chip.style.background = color;
-    chip.textContent = `${name} = ${escapeHtml(val)}`;
-    pointerRow.appendChild(chip);
-  }
-
-  // Visualisation
   visualization.innerHTML = "";
   statePanels.innerHTML = "";
   orderTrail.style.display = "none";
 
-  if (/^sort/.test(algo) || algo === "max_subarray_dc" || algo === "max_profit_stock") {
-    renderArrayBars(step);
+  if (algo === "bfs" || algo === "dfs") {
+    renderGraphStep(step, algo);
   } else if (algo === "binary_search") {
-    renderBinarySearchBars(step);
-  } else if (algo === "bfs" || algo === "dfs") {
-    renderGraphStep(step);
-  } else if (step.array) {
-    visualization.textContent = `Array: ${step.array.join(", ")}`;
+    renderBinarySearch(step);
+  } else if (step.array && step.array.length) {
+    renderArrayBars(step);
+  } else {
+    visualization.innerHTML = '<p class="muted-note">(nothing to visualise in this step)</p>';
   }
+
+  if (isFinal) revealFinal(step); else hideResult();
 }
 
-/* ---- Array bars + pointer labels ---- */
+function renderVariables(step) {
+  const skip = new Set([
+    "array", "graph", "order", "queue", "stack", "call_stack", "visited", "L", "R", "result",
+  ]);
+  const vars = step.variables || {};
+  const lines = [];
+  for (const [k, v] of Object.entries(vars)) {
+    if (skip.has(k)) continue;
+    const text = typeof v === "object" ? JSON.stringify(v) : String(v);
+    lines.push(`${k} = ${text}`);
+  }
+  variablesDisplay.textContent = lines.length ? lines.join("\n") : "";
+  variablesDisplay.style.display = lines.length ? "block" : "none";
+}
+
+function renderPointers(step) {
+  pointerRow.innerHTML = "";
+  const ptr = step.pointers || {};
+  const skip = new Set(["graph", "order", "queue", "stack", "call_stack", "visited"]);
+  for (const [name, val] of Object.entries(ptr)) {
+    if (skip.has(name)) continue;
+    const chip = document.createElement("span");
+    chip.className = "ptr-chip";
+    chip.style.background = PTR_COLORS[name] || "#2563eb";
+    chip.textContent = `${name} = ${typeof val === "object" ? JSON.stringify(val) : val}`;
+    pointerRow.appendChild(chip);
+  }
+  pointerRow.style.display = pointerRow.children.length ? "flex" : "none";
+}
+
+/* ---- Final result + solution code (only at the last step) ---- */
+function revealFinal(step) {
+  let result = currentRunResult;
+  if (result === undefined || result === null) {
+    // Fall back to values carried by the final step itself.
+    const vars = (step && step.variables) || {};
+    result = vars.result !== undefined ? vars.result : vars;
+  }
+  resultOutput.textContent =
+    typeof result === "string" ? result : JSON.stringify(result, null, 2);
+
+  const meta = algorithmsMeta[currentAlgoKey] || {};
+  if (meta.solution_code) {
+    solutionCodeOutput.textContent = meta.solution_code;
+    solutionCodePanel.classList.remove("hidden");
+  }
+  resultPanel.classList.remove("hidden");
+  resultPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+/* ==================================================================
+   Visualisers
+   ================================================================== */
 function renderArrayBars(step) {
   const arr = step.array || [];
-  if (arr.length === 0) { visualization.textContent = "(empty array)"; return; }
-
   const min = Math.min(...arr);
   const max = Math.max(...arr);
   const range = Math.max(max - min, 1);
-  const height = 130;
+  const maxHeight = 120;
 
-  const sortedTo = step.sorted_to || -1;
+  const sortedTo = typeof step.sorted_to === "number" ? step.sorted_to : -1;
   const comparing = new Set(step.comparing || []);
   const swapping = new Set(step.swapping || []);
   const active = new Set(step.active || []);
   const keyIdx = typeof step.key_index === "number" ? step.key_index : -1;
 
+  // Subarray range highlight (maximum subarray / stock profit traces)
+  const ptr = step.pointers || {};
+  const rangeLow = Number.isFinite(Number(ptr.low)) && ptr.low !== undefined ? Number(ptr.low) : null;
+  const rangeHigh = Number.isFinite(Number(ptr.high)) && ptr.high !== undefined ? Number(ptr.high) : null;
+
   let bars = "";
   arr.forEach((v, i) => {
-    const perc = (v - min) / range;
-    const h = Math.max(2, Math.round(perc * height));
+    const h = Math.max(6, Math.round(((v - min) / range) * maxHeight) + 6);
     let cls = "bar";
-    if (sortedTo > 0 && i < sortedTo) cls += " sorted";
-    else if (swapping.has(i)) cls += " active";
+    if (rangeLow !== null && rangeHigh !== null && i >= rangeLow && i <= rangeHigh) cls += " in-range";
+    if (swapping.has(i)) cls += " swapping";
     else if (comparing.has(i)) cls += " comparing";
     else if (active.has(i)) cls += " active";
+    else if (sortedTo >= 0 && i < sortedTo) cls += " sorted";
     if (i === keyIdx) cls += " key-bar";
-    bars += `<div class="${cls}" style="height:${h}px;"><span class="bar-label">${v}</span></div>`;
+    bars += `<div class="bar-col">
+        <span class="bar-value">${v}</span>
+        <div class="${cls}" style="height:${h}px"></div>
+        <span class="bar-index">${i}</span>
+      </div>`;
   });
+
   visualization.innerHTML = `<div class="array-visual">${bars}</div>`;
 }
 
-function renderBinarySearchBars(step) {
+function renderBinarySearch(step) {
   const arr = step.array || [];
-  if (arr.length === 0) { visualization.textContent = "(empty array)"; return; }
-  const height = 100;
-  let bars = "";
-  const mid = step.pointers && step.pointers.mid !== undefined ? Number(step.pointers.mid) : -1;
-  arr.forEach((v, i) => {
-    const cls = i === mid ? "bar active" : "bar";
-    bars += `<div class="${cls}" style="height:${height}px;"><span class="bar-label">${v}</span></div>`;
-  });
-  visualization.innerHTML = `<div class="array-visual">${bars}</div>`;
-  if (mid >= 0 && mid < arr.length) {
-    const label = document.createElement("div");
-    label.style.position = "absolute";
-    label.style.bottom = "-1.7rem";
-    label.style.left = `${mid * 30 + 15}px`;
-    label.style.transform = "translateX(-50%)";
-    label.style.color = "var(--danger)";
-    label.style.fontSize = "0.7rem";
-    label.style.fontWeight = "700";
-    label.textContent = `mid=${arr[mid]}`;
-    visualization.appendChild(label);
+  if (!arr.length) {
+    visualization.innerHTML = '<p class="muted-note">(empty array)</p>';
+    return;
   }
+  const ptr = step.pointers || {};
+  const toNum = (v) => (v === undefined || v === null ? -1 : Number(v));
+  const beg = toNum(ptr.beg);
+  const mid = toNum(ptr.mid);
+  const end = toNum(ptr.end);
+
+  let cells = "";
+  arr.forEach((v, i) => {
+    let cls = "bs-cell";
+    if (i === mid) cls += " bs-mid";
+    else if (i < beg || i > end) cls += " bs-out";
+    else cls += " bs-in";
+    const marks = [];
+    if (i === beg) marks.push("beg");
+    if (i === mid) marks.push("mid");
+    if (i === end) marks.push("end");
+    cells += `<div class="${cls}">
+        <span class="bs-idx">${i}</span>
+        <span class="bs-val">${v}</span>
+        <span class="bs-mark">${marks.join(" · ")}</span>
+      </div>`;
+  });
+
+  visualization.innerHTML = `<div class="bs-visual">${cells}</div>`;
 }
 
-/* ---- Graph step (BFS/DFS) ---- */
-function renderGraphStep(step) {
+function renderGraphStep(step, algo) {
   const graph = step.graph || {};
   const order = step.order || [];
   const queue = step.queue || [];
   const stack = step.stack || [];
-  const current = step.pointers && step.pointers.current !== undefined ? step.pointers.current : null;
-  const backtrack = step.backtrack === true;
+  const current = step.pointers && step.pointers.current !== undefined
+    ? Number(step.pointers.current)
+    : null;
 
   const nodes = Object.keys(graph).map(Number).sort((a, b) => a - b);
   const n = nodes.length;
-  const cx = 210, cy = 130, radius = 95;
-
-  function pos(index) {
-    const angle = (index / Math.max(n, 1)) * 2 * Math.PI - Math.PI / 2;
+  const cx = 210, cy = 135, radius = 95;
+  const pos = (idx) => {
+    const angle = (idx / Math.max(n, 1)) * 2 * Math.PI - Math.PI / 2;
     return [cx + radius * Math.cos(angle), cy + radius * Math.sin(angle)];
-  }
+  };
 
-  let svg = `<svg width="420" height="270" style="display:block;margin:0 auto;font-family:ui-sans-serif,sans-serif;">`;
-  // edges (draw each once)
+  const visited = new Set(order.map(Number));
+  const inQueue = new Set(queue.map(Number));
+  const inStack = new Set(stack.map(Number));
+
+  let svg = `<svg viewBox="0 0 420 280" class="graph-svg" role="img" aria-label="graph visualisation">`;
+  svg += `<defs><marker id="arrow" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
+      <polygon points="0 0, 9 3.5, 0 7" fill="#94a3b8"/></marker></defs>`;
+
   const drawn = new Set();
   for (const u of nodes) {
     const [ux, uy] = pos(nodes.indexOf(u));
-    for (const v of graph[u]) {
-      const vi = nodes.indexOf(Number(v));
-      const pair = `${Math.min(u, Number(v))}-${Math.max(u, Number(v))}`;
-      if (vi < 0 || drawn.has(pair)) continue;
+    for (const rawV of graph[String(u)] || []) {
+      const v = Number(rawV);
+      const vi = nodes.indexOf(v);
+      if (vi < 0) continue;
+      const pair = `${Math.min(u, v)}-${Math.max(u, v)}`;
+      if (drawn.has(pair)) continue;
       drawn.add(pair);
       const [vx, vy] = pos(vi);
-      svg += `<line x1="${ux}" y1="${uy}" x2="${vx}" y2="${vy}" stroke="#cbd5e1" stroke-width="2" marker-end="url(#arrow)"/>`;
+      svg += `<line x1="${ux}" y1="${uy}" x2="${vx}" y2="${vy}" stroke="#cbd5e1" stroke-width="2"/>`;
     }
   }
-  svg += `<defs><marker id="arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#94a3b8"/></marker></defs>`;
-  // nodes
-  const visitedSet = new Set(order);
-  const queueSet = new Set(queue);
-  const stackSet = new Set(stack);
+
   for (let idx = 0; idx < n; idx++) {
     const u = nodes[idx];
     const [ux, uy] = pos(idx);
-    const isCurrent = u === current;
-    const isVisited = visitedSet.has(u);
-    const inQueue = queueSet.has(u);
-    const inStack = stackSet.has(u);
     let fill = "#94a3b8";
-    if (isCurrent) fill = "#2563eb";
-    else if (isVisited) fill = "#16a34a";
-    else if (inQueue) fill = "#f59e0b";
-    else if (inStack) fill = "#7c3aed";
-    svg += `<circle cx="${ux}" cy="${uy}" r="20" fill="${fill}" stroke="#fff" stroke-width="2.5"/>`;
-    svg += `<text x="${ux}" y="${uy+5}" text-anchor="middle" fill="#fff" font-weight="700" font-size="13">${u}</text>`;
+    if (u === current) fill = "#2563eb";
+    else if (visited.has(u)) fill = "#16a34a";
+    else if (inQueue.has(u)) fill = "#f59e0b";
+    else if (inStack.has(u)) fill = "#7c3aed";
+    svg += `<circle cx="${ux}" cy="${uy}" r="20" fill="${fill}" stroke="#fff" stroke-width="2.5"/>
+      <text x="${ux}" y="${uy + 5}" text-anchor="middle" fill="#fff" font-weight="700" font-size="13">${u}</text>`;
   }
   svg += `</svg>`;
   visualization.innerHTML = svg;
 
-  // Queue panel (BFS)
-  // Stack panel (DFS)
-  // Call stack + backtrack
   let panels = "";
-  if (algoIs(algo => algo === "bfs")) {
-    panels += `
-      <div class="state-panel">
-        <h5>🟦 FIFO Queue</h5>
-        <div class="queue-boxes">${queue.map(v => `<div class="q-node${queue.indexOf(v)===0?' q-front':''}${queue.indexOf(v)===queue.length-1?' q-rear':''}">${v}</div>`).join("") || "<div style='font-size:0.7rem;color:var(--muted)'>empty</div>"}</div>
-        <div class="state-label">Front ← Queue → Rear</div>
-      </div>`;
+  if (algo === "bfs") {
+    panels += statePanel("FIFO Queue", queue, "queue", "front ← → rear");
+  } else {
+    panels += statePanel("Stack (top last)", [...stack].reverse(), "stack", "↑ top");
   }
-  if (algoIs(algo => algo === "dfs")) {
-    panels += `
-      <div class="state-panel">
-        <h5>🟪 Stack</h5>
-        <div class="stack-boxes">${stack.map(v => `<div class="s-node${stack.indexOf(v)===stack.length-1?' s-top':''}">${v}</div>`).reverse().join("") || "<div style='font-size:0.7rem;color:var(--muted)'>empty</div>"}</div>
-        <div class="state-label">Top ↑ Stack ↓</div>
-      </div>`;
-  }
-  if (backtrack) {
-    panels += `<div class="state-panel" style="border-color:var(--danger);background:#fef2f2;">
-      <h5 style="color:var(--danger)">⏎ Backtracking</h5>
-      <div style="font-size:0.8rem;color:var(--danger)">No unvisited neighbours — pop back.</div>
+  if (step.backtrack) {
+    panels += `<div class="state-panel backtrack">
+      <h5>⏎ Backtrack</h5>
+      <div class="backtrack-text">No unvisited neighbours — pop back up.</div>
     </div>`;
   }
   statePanels.innerHTML = panels;
 
-  // Order trail
-  if (order.length > 0) {
+  if (order.length) {
     orderTrail.style.display = "block";
-    orderTrail.innerHTML = `<b>Visited order:</b> ${order.map(String).join(" → ")}`;
+    orderTrail.innerHTML = `<b>Visited order:</b> ${order.join(" → ")}`;
   }
 }
 
-function algoIs(fn) {
-  const algo = document.documentElement.dataset.currentAlgo || "";
-  return fn(algo);
+function statePanel(title, items, kind, label) {
+  const boxes = items.length
+    ? items.map((v, i) => `<div class="${kind}-node${i === 0 ? " head" : ""}">${v}</div>`).join("")
+    : '<span class="empty-note">empty</span>';
+  return `<div class="state-panel">
+      <h5>${title}</h5>
+      <div class="${kind}-boxes">${boxes}</div>
+      <div class="state-label">${label}</div>
+    </div>`;
 }
 
-/* ---- Event listeners ---- */
-presetSelect.addEventListener("change", (e) => {
-  stopAuto();
-  const val = e.target.value;
-  if (!val) { customTextarea.value = ""; return; }
-  applyPreset(JSON.parse(val));
-  stepViewer.classList.add("hidden");
-  resultPanel.classList.add("hidden");
+/* ==================================================================
+   Random input generation
+   ================================================================== */
+const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+
+function generateRandomInput() {
+  const algo = currentAlgoKey;
+  if (!algo) return;
+
+  if (algo === "binary_search") {
+    const n = randInt(6, 10);
+    const arr = [];
+    let cur = randInt(1, 5);
+    for (let i = 0; i < n; i++) {
+      cur += randInt(1, 5);
+      arr.push(cur);
+    }
+    const target = Math.random() < 0.75 ? arr[randInt(0, arr.length - 1)] : randInt(1, 100);
+    customTextarea.value = arr.join(", ");
+    const t = document.getElementById("extra-target");
+    if (t) t.value = String(target);
+  } else if (algo === "bfs" || algo === "dfs") {
+    const n = 6;
+    const graph = {};
+    for (let i = 0; i < n; i++) graph[i] = [];
+    for (let i = 1; i < n; i++) {
+      const p = randInt(0, i - 1);
+      graph[i].push(p);
+      graph[p].push(i);
+    }
+    for (let e = 0; e < 3; e++) {
+      const a = randInt(0, n - 1), b = randInt(0, n - 1);
+      if (a !== b && !graph[a].includes(b)) {
+        graph[a].push(b);
+        graph[b].push(a);
+      }
+    }
+    Object.values(graph).forEach((l) => l.sort((x, y) => x - y));
+    customTextarea.value = JSON.stringify(graph);
+    const s = document.getElementById("extra-start");
+    if (s) s.value = "0";
+  } else if (algo === "max_subarray_dc") {
+    const n = randInt(8, 12);
+    customTextarea.value = Array.from({ length: n }, () => randInt(-20, 20)).join(", ");
+  } else if (algo === "max_profit_stock") {
+    const n = randInt(8, 12);
+    const arr = [];
+    let price = randInt(50, 150);
+    for (let i = 0; i < n; i++) {
+      price = Math.max(1, price + randInt(-15, 15));
+      arr.push(price);
+    }
+    customTextarea.value = arr.join(", ");
+  } else {
+    const n = randInt(5, 10);
+    customTextarea.value = Array.from({ length: n }, () => randInt(1, 99)).join(", ");
+  }
+}
+
+/* ==================================================================
+   Events
+   ================================================================== */
+algoGrid.addEventListener("click", (e) => {
+  const card = e.target.closest(".algo-card[data-algo]");
+  if (card) selectAlgorithm(card.dataset.algo);
+});
+
+algoGrid.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" && e.key !== " ") return;
+  const card = e.target.closest(".algo-card[data-algo]");
+  if (!card) return;
+  e.preventDefault();
+  selectAlgorithm(card.dataset.algo);
+});
+
+backToHomeBtn.addEventListener("click", showHome);
+
+presetSelect.addEventListener("change", async () => {
+  const presets = presetsByAlgo[currentAlgoKey] || [];
+  const preset = presets[Number(presetSelect.value)];
+  if (!preset) return;
+  applyPreset(preset);
+  await executeRun();
 });
 
 customTextarea.addEventListener("input", () => {
   stopAuto();
-  stepViewer.classList.add("hidden");
-  resultPanel.classList.add("hidden");
+  hideResult();
 });
 
-runBtn.addEventListener("click", () => {
+runBtn.addEventListener("click", executeRun);
+
+randomBtn.addEventListener("click", async () => {
   if (!currentAlgoKey) {
-    showToast("Please select an algorithm from the sidebar first.", "error");
+    showToast("Pick an algorithm first.", "error");
     return;
   }
-  executeRun(currentAlgoKey);
+  generateRandomInput();
+  presetSelect.value = "";
+  await executeRun();
 });
 
-randomBtn.addEventListener("click", () => {
+prevBtn.addEventListener("click", () => {
   stopAuto();
-  if (!currentAlgoKey) {
-    showToast("Please select an algorithm from the sidebar first.", "error");
-    return;
-  }
-  generateRandomInput(currentAlgoKey);
-  stepViewer.classList.add("hidden");
-  resultPanel.classList.add("hidden");
+  stepBack();
 });
-
-prevBtn.addEventListener("click", () => { stopAuto(); stepBack(); });
-nextBtn.addEventListener("click", () => { stopAuto(); stepForward(); });
-resetBtn.addEventListener("click", () => { stopAuto(); stepReset(); });
-
+nextBtn.addEventListener("click", () => {
+  stopAuto();
+  stepForward();
+});
+resetBtn.addEventListener("click", () => {
+  stopAuto();
+  stepReset();
+});
 autoBtn.addEventListener("click", toggleAuto);
-pauseBtn.addEventListener("click", () => { autoPaused = true; pauseBtn.disabled = true; });
-
+pauseBtn.addEventListener("click", () => {
+  if (!autoId) return;
+  autoPaused = !autoPaused;
+  pauseBtn.textContent = autoPaused ? "▶ Resume" : "⏸ Pause";
+});
 speedSlider.addEventListener("input", (e) => {
   speedLabel.textContent = `${e.target.value} ms`;
   if (autoId) {
     clearInterval(autoId);
     autoId = setInterval(() => {
-      if (autoPaused) return;
-      stepForward();
-    }, parseInt(e.target.value));
+      if (!autoPaused) stepForward();
+    }, parseInt(e.target.value, 10));
   }
 });
 
-/* ---- Random input generation ---- */
-function randomInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+/* ==================================================================
+   Boot
+   ================================================================== */
+async function boot() {
+  homeView.classList.remove("hidden");
+  algoWorkspace.classList.add("hidden");
+  speedLabel.textContent = `${speedSlider.value} ms`;
 
-function generateRandomInput(algoKey) {
-  if (!algoKey) return;
-  if (algoKey === "binary_search") {
-    const n = randomInt(6, 10);
-    const arr = [];
-    let cur = randomInt(1, 5);
-    for (let i = 0; i < n; i++) { cur += randomInt(1, 5); arr.push(cur); }
-    const target = Math.random() < 0.7 ? arr[randomInt(0, arr.length - 1)] : randomInt(1, 100);
-    customTextarea.value = arr.join(", ");
-    const ti = document.getElementById("extra-target");
-    if (ti) ti.value = target;
-  } else if (algoKey === "bfs" || algoKey === "dfs") {
-    const n = 6;
-    const graph = {};
-    for (let i = 0; i < n; i++) graph[i] = [];
-    for (let i = 1; i < n; i++) {
-      const p = randomInt(0, i - 1);
-      graph[i].push(p); graph[p].push(i);
-    }
-    for (let e = 0; e < 3; e++) {
-      const a = randomInt(0, n - 1), b = randomInt(0, n - 1);
-      if (a !== b && !graph[a].includes(b)) { graph[a].push(b); graph[b].push(a); }
-    }
-    Object.values(graph).forEach(l => l.sort((x, y) => x - y));
-    customTextarea.value = JSON.stringify(graph);
-    const si = document.getElementById("extra-start");
-    if (si) si.value = 0;
-  } else if (algoKey === "max_subarray_dc") {
-    const n = randomInt(8, 12);
-    customTextarea.value = Array.from({ length: n }, () => randomInt(-20, 20)).join(", ");
-  } else if (algoKey === "max_profit_stock") {
-    const n = randomInt(8, 12);
-    const arr = [];
-    let price = randomInt(50, 150);
-    for (let i = 0; i < n; i++) { price += randomInt(-15, 15); arr.push(Math.max(1, price)); }
-    customTextarea.value = arr.join(", ");
-  } else {
-    const n = randomInt(5, 10);
-    customTextarea.value = Array.from({ length: n }, () => randomInt(1, 99)).join(", ");
+  try {
+    const [meta, presets] = await Promise.all([api("/algorithms"), api("/presets")]);
+    algorithmsMeta = meta;
+    presetsByAlgo = presets;
+    renderHomeView(meta);
+  } catch (e) {
+    algoGrid.innerHTML = `<p class="muted-note">Could not load algorithms from the server: ${escapeHtml(e.message)}</p>`;
+    showToast("Could not load the algorithm list.", "error");
   }
-  presetSelect.selectedIndex = 0;
 }
 
-/* ---- Extra field definitions ---- */
-const EXTRA_FIELD_DEFS = {
-  binary_search: [
-    { id: "extra-target", label: "Target value", type: "number", placeholder: "e.g. 9" },
-  ],
-  bfs: [
-    { id: "extra-start", label: "Start node", type: "number", placeholder: "e.g. 0" },
-  ],
-  dfs: [
-    { id: "extra-start", label: "Start node", type: "number", placeholder: "e.g. 0" },
-  ],
-};
-
-/* ---- Boot ---- */
-init();
-
-// Initially hide algo UI, show placeholder
-placeholder.classList.remove("hidden");
-algoUi.classList.add("hidden");
+boot();

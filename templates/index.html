@@ -8,104 +8,111 @@
 </head>
 <body>
   <header class="site-header">
-    <h1>🧠 Fun &amp; Visual Algorithms Learning Studio</h1>
-    <p class="subtitle">Based on <em>Lecture 7 – Algorithms Midrevision</em> by Dr. Ayman Youssef Mahgoub — step‑by‑step visual learning</p>
+    <h1>🧠 Algorithms Learning Studio</h1>
+    <p class="subtitle">Interactive, step-by-step visual learning for classic algorithms.</p>
   </header>
 
   <main class="container">
-    <!-- Sidebar: algorithm categories -->
-    <aside class="sidebar" id="sidebar">
-      <!-- Sidebar is populated dynamically from /algorithms -->
-    </aside>
-
-    <!-- Main workspace -->
-    <section class="main-content">
-      <div class="placeholder" id="placeholder">
-        <h2>Pick an algorithm to begin</h2>
-        <p>Select a module from the sidebar, then run it step‑by‑step with live visualisations, pointer highlights, and plain‑English explanations.</p>
+    <!-- ============ HOME / LANDING VIEW ============ -->
+    <div class="home-view" id="home-view">
+      <div class="hero">
+        <h2>Welcome to the Algorithms Learning Studio</h2>
+        <p class="hero-prompt">What algorithm do you want to learn today? Choose one below and watch it come to life step by step.</p>
       </div>
 
-      <!-- Algorithm UI (shown after selection) -->
-      <div class="algo-ui hidden" id="algo-ui">
-        <header class="algo-header">
-          <h2 class="algo-name">Algorithm</h2>
-          <span class="algo-category-badge">category</span>
-        </header>
+      <div class="algo-grid" id="algo-grid">
+        <!-- Algorithm cards populated dynamically from /algorithms -->
+      </div>
 
-        <!-- Complexity + Learning Notes -->
-        <div class="info-panel">
-          <div class="complexity-card">
-            <h4>Complexity (Lecture Notes)</h4>
-            <div class="complexity-grid" id="complexity-grid"></div>
-          </div>
-        </div>
+      <div class="outline-note">
+        <p><strong>Note:</strong> Some topics appear only in course outlines (Dijkstra's Algorithm, N-Queens, Greedy/Coin Change, Roof Holes/Boards) and are not fully implemented as interactive modules here.</p>
+      </div>
+    </div>
 
-        <!-- Input -->
-        <div class="input-panel">
-          <h4>Input</h4>
-          <div class="preset-selector">
-            <label for="preset-select">Preset examples:</label>
-            <select id="preset-select">
-              <option value="">-- Select a preset --</option>
-            </select>
-          </div>
-          <div class="custom-input" id="custom-input-container">
-            <label for="custom-input">Input (comma-separated numbers or JSON adjacency list):</label>
-            <textarea id="custom-input" placeholder="e.g. 31, 41, 59, 26, 41, 58"></textarea>
-            <div class="extra-fields" id="extra-fields"></div>
-          </div>
-          <div class="input-actions">
-            <button class="btn-primary" id="run-btn">▶ Run</button>
-            <button class="btn" id="random-btn">🎲 Random</button>
-          </div>
-        </div>
+    <!-- ============ ALGORITHM WORKSPACE VIEW ============ -->
+    <div class="algo-workspace hidden" id="algo-workspace">
+      <header class="workspace-header">
+        <button class="btn" id="back-to-home-btn">⟵ Back to Home</button>
+        <h2 class="algo-name">Algorithm</h2>
+        <span class="algo-category-badge">category</span>
+      </header>
 
-        <!-- Step-by-step playback -->
-        <div class="step-viewer hidden" id="step-viewer">
-          <div class="step-header">
-            <h4>Step‑by‑Step Execution</h4>
-            <div class="step-controls">
-              <button class="btn" id="prev-btn" disabled>⟵ Previous</button>
-              <span class="step-counter">Step <span id="current-step">0</span> / <span id="total-steps">0</span></span>
-              <button class="btn" id="next-btn" disabled>Next ⟶</button>
-            </div>
-            <div class="auto-controls">
-              <button class="btn" id="auto-btn" disabled>⏯ Auto Play</button>
-              <button class="btn" id="pause-btn" disabled>⏸ Pause</button>
-              <input type="range" id="speed-slider" min="100" max="2000" value="500" step="100" />
-              <span id="speed-label">500 ms</span>
-            </div>
-            <button class="btn btn-danger" id="reset-btn" disabled>🔄 Reset</button>
-          </div>
-
-          <div class="step-display">
-            <div class="story-chip" id="story-chip" style="display:none;">
-              <span class="chip-icon">💡</span>
-              <span id="story-text"></span>
-            </div>
-            <pre id="step-description" class="description"></pre>
-            <!-- Pointer chips rendered above the visual -->
-            <div class="pointer-row" id="pointer-row"></div>
-            <div class="visualization" id="visualization"></div>
-            <!-- Queue / Stack state panels (BFS/DFS) -->
-            <div class="state-panels" id="state-panels"></div>
-            <!-- Visited order trail -->
-            <div class="order-trail" id="order-trail" style="display:none;"></div>
-            <pre id="variables-display" class="variables"></pre>
-          </div>
-        </div>
-
-        <!-- Final result -->
-        <div class="result-panel hidden" id="result-panel">
-          <h4>Result</h4>
-          <pre id="result-output"></pre>
+      <!-- Complexity + Learning Notes -->
+      <div class="info-panel">
+        <div class="complexity-card">
+          <h4>Complexity Analysis</h4>
+          <div class="complexity-grid" id="complexity-grid"></div>
         </div>
       </div>
-    </section>
+
+      <!-- Input -->
+      <div class="input-panel">
+        <h4>Input</h4>
+        <div class="preset-selector">
+          <label for="preset-select">Preset examples:</label>
+          <select id="preset-select">
+            <option value="">-- Select a preset --</option>
+          </select>
+        </div>
+        <div class="custom-input" id="custom-input-container">
+          <label for="custom-input">Input (comma-separated numbers or JSON adjacency list):</label>
+          <textarea id="custom-input" placeholder="e.g. 31, 41, 59, 26, 41, 58"></textarea>
+          <div class="extra-fields" id="extra-fields"></div>
+        </div>
+        <div class="input-actions">
+          <button class="btn-primary" id="run-btn">▶ Run</button>
+          <button class="btn" id="random-btn">🎲 Random</button>
+        </div>
+      </div>
+
+      <!-- Step-by-step playback -->
+      <div class="step-viewer hidden" id="step-viewer">
+        <div class="step-header">
+          <h4>Step-by-Step Execution</h4>
+          <div class="step-controls">
+            <button class="btn" id="prev-btn" disabled>⟵ Previous</button>
+            <span class="step-counter">Step <span id="current-step">0</span> / <span id="total-steps">0</span></span>
+            <button class="btn" id="next-btn" disabled>Next ⟶</button>
+          </div>
+          <div class="auto-controls">
+            <button class="btn" id="auto-btn" disabled>⏯ Auto Play</button>
+            <button class="btn" id="pause-btn" disabled>⏸ Pause</button>
+            <input type="range" id="speed-slider" min="100" max="2000" value="500" step="100" />
+            <span id="speed-label">500 ms</span>
+          </div>
+          <button class="btn btn-danger" id="reset-btn" disabled>🔄 Reset</button>
+        </div>
+
+        <div class="step-display">
+          <div class="story-chip" id="story-chip" style="display:none;">
+            <span class="chip-icon">💡</span>
+            <span id="story-text"></span>
+          </div>
+          <pre id="step-description" class="description"></pre>
+          <div class="pointer-row" id="pointer-row"></div>
+          <div class="visualization" id="visualization"></div>
+          <div class="state-panels" id="state-panels"></div>
+          <div class="order-trail" id="order-trail" style="display:none;"></div>
+          <pre id="variables-display" class="variables"></pre>
+        </div>
+
+        <p class="step-hint">🔒 The final result and the complete solution code are revealed on the last step.</p>
+      </div>
+
+      <!-- Final result + solution code (shown only on final step) -->
+      <div class="result-panel hidden" id="result-panel">
+        <h4>Final Result</h4>
+        <pre id="result-output"></pre>
+        <div class="solution-code-panel hidden" id="solution-code-panel">
+          <h4>Complete Solution Code</h4>
+          <pre id="solution-code-output"></pre>
+        </div>
+      </div>
+    </div>
   </main>
 
   <footer class="site-footer">
-    <p>Course project – modular architecture by algorithm – 6-member team – Python (Flask) + Web GUI</p>
+    <p>Modular architecture by algorithm &middot; 6-member team &middot; Python (Flask) + Web GUI</p>
   </footer>
 
   <!-- Toast container -->

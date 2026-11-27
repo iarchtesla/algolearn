@@ -1,12 +1,7 @@
-"""Maximum Subarray problem from the lecture.
+"""Maximum Subarray problem for the visual learning studio.
 
-Lecture reference
------------------
-Slides 48-53 introduce the maximum subarray problem and the stock-price
-example (Volatile Chemical Corporation). The Divide & Conquer solution splits
-the array around a midpoint and observes that the maximum subarray must lie
-either entirely in the left half, entirely in the right half, or crossing the
-midpoint.
+Implements Divide & Conquer Maximum Subarray and the Stock Price Profit
+example (reduced to maximum subarray on daily price changes).
 
 Every function returns:
 
@@ -57,9 +52,9 @@ MAX_SUBARRAY_COMPLEXITY = {
     "worst": "\u0398(n log n)",
     "space": "\u0398(log n) -- recursion stack",
     "notes": (
-        "The recurrence T(n) = 2T(n/2) + \u0398(n) solves to \u0398(n log n). "
-        "The crossing subarray can be found in linear time by scanning left "
-        "from mid and right from mid+1."
+        "The recurrence T(n) = 2T(n/2) + \u0398(n) solves to "
+        "\u0398(n log n). The crossing subarray is found in linear time by "
+        "scanning left from mid and right from mid+1."
     ),
 }
 
@@ -79,7 +74,8 @@ def _find_max_crossing_subarray(
     steps.append(
         _snapshot(
             a,
-            f"Scan LEFT from mid = {mid} down to low = {low}, tracking the best sum ending at mid.",
+            f"Scan LEFT from mid = {mid} down to low = {low}, tracking the "
+            f"best sum ending at mid.",
             action="cross-left-start",
             pointers={"low": low, "mid": mid, "high": high, "left_sum": "-inf", "total": 0},
             active=list(range(low, mid + 1)),
@@ -95,8 +91,10 @@ def _find_max_crossing_subarray(
             steps.append(
                 _snapshot(
                     a,
-                    f"Left scan: including A[{i}] = {a[i]} gives running total = {total}, "
-                    f"better than previous best left_sum = {left_sum}. Update left_sum = {total}, max_left = {i}.",
+                    f"Left scan: including A[{i}] = {a[i]} gives running "
+                    f"total = {total}, better than previous best "
+                    f"left_sum = {left_sum}. Update left_sum = {total}, "
+                    f"max_left = {i}.",
                     action="cross-left-update",
                     pointers={"i": i, "total": total, "left_sum": total, "max_left": max_left},
                     active=list(range(max_left, mid + 1)),
@@ -111,7 +109,8 @@ def _find_max_crossing_subarray(
     steps.append(
         _snapshot(
             a,
-            f"Scan RIGHT from mid+1 = {mid + 1} up to high = {high}, tracking the best sum starting at mid+1.",
+            f"Scan RIGHT from mid+1 = {mid + 1} up to high = {high}, "
+            f"tracking the best sum starting at mid+1.",
             action="cross-right-start",
             pointers={"low": low, "mid": mid, "high": high, "right_sum": "-inf", "total": 0},
             active=list(range(mid + 1, high + 1)),
@@ -127,8 +126,10 @@ def _find_max_crossing_subarray(
             steps.append(
                 _snapshot(
                     a,
-                    f"Right scan: including A[{j}] = {a[j]} gives running total = {total}, "
-                    f"better than previous best right_sum = {right_sum}. Update right_sum = {total}, max_right = {j}.",
+                    f"Right scan: including A[{j}] = {a[j]} gives running "
+                    f"total = {total}, better than previous best "
+                    f"right_sum = {right_sum}. Update right_sum = {total}, "
+                    f"max_right = {j}.",
                     action="cross-right-update",
                     pointers={"j": j, "total": total, "right_sum": total, "max_right": max_right},
                     active=list(range(mid + 1, max_right + 1)),
@@ -139,7 +140,8 @@ def _find_max_crossing_subarray(
     steps.append(
         _snapshot(
             a,
-            f"Crossing subarray found: A[{max_left}..{max_right}] with cross_sum = {left_sum + right_sum}.",
+            f"Crossing subarray found: A[{max_left}..{max_right}] with "
+            f"cross_sum = {left_sum + right_sum}.",
             action="cross-result",
             pointers={"max_left": max_left, "max_right": max_right, "left_sum": left_sum, "right_sum": right_sum, "cross_sum": left_sum + right_sum},
             active=list(range(max_left, max_right + 1)),
@@ -160,7 +162,8 @@ def _find_max_subarray(
         steps.append(
             _snapshot(
                 a,
-                f"Base case: subarray of length 1 at index {low}. Best sum here = {a[low]}.",
+                f"Base case: subarray of length 1 at index {low}. Best sum "
+                f"here = {a[low]}.",
                 action="base",
                 pointers={"low": low, "high": high, "sum": a[low]},
                 active=[low],
@@ -173,7 +176,8 @@ def _find_max_subarray(
     steps.append(
         _snapshot(
             a,
-            f"Divide A[{low}..{high}] at mid = {mid}. Recurse left, right, and check crossing.",
+            f"Divide A[{low}..{high}] at mid = {mid}. Recurse left, right, "
+            f"and check crossing.",
             action="divide",
             pointers={"low": low, "mid": mid, "high": high},
             active=list(range(low, high + 1)),
@@ -185,7 +189,8 @@ def _find_max_subarray(
     steps.append(
         _snapshot(
             a,
-            f"Conquer LEFT: best subarray in A[{low}..{mid}] is A[{left_low}..{left_high}] with sum = {left_sum}.",
+            f"Conquer LEFT: best subarray in A[{low}..{mid}] is "
+            f"A[{left_low}..{left_high}] with sum = {left_sum}.",
             action="conquer-left",
             pointers={"left_low": left_low, "left_high": left_high, "left_sum": left_sum},
             active=list(range(left_low, left_high + 1)),
@@ -197,7 +202,8 @@ def _find_max_subarray(
     steps.append(
         _snapshot(
             a,
-            f"Conquer RIGHT: best subarray in A[{mid + 1}..{high}] is A[{right_low}..{right_high}] with sum = {right_sum}.",
+            f"Conquer RIGHT: best subarray in A[{mid + 1}..{high}] is "
+            f"A[{right_low}..{right_high}] with sum = {right_sum}.",
             action="conquer-right",
             pointers={"right_low": right_low, "right_high": right_high, "right_sum": right_sum},
             active=list(range(right_low, right_high + 1)),
@@ -220,8 +226,9 @@ def _find_max_subarray(
     steps.append(
         _snapshot(
             a,
-            f"Combine: best of LEFT={left_sum}, RIGHT={right_sum}, CROSS={cross_sum} -> choose {winner} "
-            f"for A[{result[0]}..{result[1]}] with sum = {result[2]}.",
+            f"Combine: best of LEFT={left_sum}, RIGHT={right_sum}, "
+            f"CROSS={cross_sum} -> choose {winner} for "
+            f"A[{result[0]}..{result[1]}] with sum = {result[2]}.",
             action="combine",
             pointers={
                 "low": low, "high": high,
@@ -236,7 +243,7 @@ def _find_max_subarray(
 
 
 def max_subarray_dc(values: list[int]) -> dict[str, Any]:
-    """Divide & Conquer maximum subarray (lecture slides 48-53)."""
+    """Divide & Conquer maximum subarray."""
     if not values:
         return {"steps": [], "result": {"low": -1, "high": -1, "sum": 0}, "complexity": MAX_SUBARRAY_COMPLEXITY}
 
@@ -244,7 +251,8 @@ def max_subarray_dc(values: list[int]) -> dict[str, Any]:
     steps: list[dict[str, Any]] = [
         _snapshot(
             a,
-            "Maximum Subarray: find a contiguous subarray with the largest possible sum.",
+            "Maximum Subarray: find a contiguous subarray with the largest "
+            "possible sum.",
             action="init",
             variables={"n": len(a)},
         )
@@ -263,10 +271,10 @@ def max_subarray_dc(values: list[int]) -> dict[str, Any]:
 
 
 def max_profit_stock(prices: list[int]) -> dict[str, Any]:
-    """Stock profit example (slides 48-50) reduced to maximum subarray.
+    """Stock profit example reduced to maximum subarray.
 
     The maximum profit from one buy and one sell equals the maximum subarray
-    sum of the daily price changes (differences). Buy on the day *before* the
+    sum of the daily price changes (differences). Buy on the day before the
     best difference starts, sell on the day after it ends.
     """
     if len(prices) < 2:
@@ -280,7 +288,8 @@ def max_profit_stock(prices: list[int]) -> dict[str, Any]:
     steps: list[dict[str, Any]] = [
         _snapshot(
             prices,
-            f"Stock prices: {prices}. Convert to daily price changes (differences): {diffs}.",
+            f"Stock prices: {prices}. Convert to daily price changes "
+            f"(differences): {diffs}.",
             action="init",
             variables={"prices": prices, "differences": diffs},
         )
@@ -293,7 +302,8 @@ def max_profit_stock(prices: list[int]) -> dict[str, Any]:
         steps.append(
             _snapshot(
                 prices,
-                "All daily changes are non-positive; every transaction loses money. Best profit = 0 (do not trade).",
+                "All daily changes are non-positive; every transaction loses "
+                "money. Best profit = 0 (do not trade).",
                 action="done",
                 active=[],
                 variables={"buy_day": buy_day, "sell_day": sell_day, "profit": profit, "max_subarray_sum": total},
@@ -306,8 +316,9 @@ def max_profit_stock(prices: list[int]) -> dict[str, Any]:
         steps.append(
             _snapshot(
                 prices,
-                f"Buy on day {buy_day} (price {prices[buy_day]}) and sell on day {sell_day} "
-                f"(price {prices[sell_day]}) for profit = {profit}.",
+                f"Buy on day {buy_day} (price {prices[buy_day]}) and sell on "
+                f"day {sell_day} (price {prices[sell_day]}) for profit = "
+                f"{profit}.",
                 action="done",
                 active=[buy_day, sell_day],
                 variables={"buy_day": buy_day, "sell_day": sell_day, "profit": profit, "max_subarray_sum": total},

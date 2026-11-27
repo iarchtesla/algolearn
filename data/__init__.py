@@ -1,1 +1,1 @@
-"""Data package: lecture examples and presets."""
+"""Data package: sample inputs and presets for the web GUI."""

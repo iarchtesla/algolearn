@@ -1,17 +1,14 @@
-"""Sorting algorithms from the lecture.
+"""Sorting algorithms for the visual learning studio.
 
-Lecture references
-------------------
-* Insertion Sort      -> slides 22-29 ("Insertion sort", "Analysing insertion sort")
-* Merge Sort          -> slides 31-38 ("Divide and conquer", "Merge sort", "MERGE")
-* Bubble Sort         -> slides 40-42 ("Bubble sort", "Complexity of bubble sort")
+Implements Insertion Sort, Bubble Sort (with swapped early-exit), and
+Merge Sort (Divide & Conquer with MERGE using sentinels).
 
 Every function returns:
 
     {
         "steps": [ ... ],        # rich trace snapshots for the visual GUI
         "result": [...],         # final sorted array / answer
-        "complexity": {...},     # lecture complexity notes
+        "complexity": {...},     # complexity notes (Omega, Theta, O, space)
     }
 
 Each snapshot carries:
@@ -22,7 +19,7 @@ Each snapshot carries:
     sorted_to  -- index up to which the array is known sorted (for green highlight)
     comparing  -- pair of indices being compared (orange)
     swapping   -- pair of indices being swapped (red)
-    key_value  -- value of the key element (for insertion sort highlight)
+    key_index  -- index of the key element (for insertion sort highlight)
 """
 
 from __future__ import annotations
@@ -64,8 +61,8 @@ INSERTION_COMPLEXITY = {
     "worst": "\u0398(n^2) -- reverse sorted input (t_j = j)",
     "space": "\u0398(1)  -- in place",
     "notes": (
-        "The lecture counts how many times the while-loop test on line 5 runs "
-        "for each j (the t_j values). Best case: t_j = 1. Worst case: t_j = j."
+        "Counts how many times the while-loop test runs for each j "
+        "(the t_j values). Best case: t_j = 1. Worst case: t_j = j."
     ),
 }
 
@@ -75,9 +72,9 @@ MERGE_COMPLEXITY = {
     "worst": "\u0398(n log n)",
     "space": "\u0398(n) -- temporary L and R arrays",
     "notes": (
-        "Divide-and-conquer recurrence from the lecture: "
-        "T(n) = 2T(n/2) + \u0398(n), therefore T(n) = \u0398(n log n). "
-        "MERGE uses sentinels (\u221e) to avoid checking array bounds."
+        "Divide-and-conquer recurrence: T(n) = 2T(n/2) + \u0398(n), "
+        "therefore T(n) = \u0398(n log n). MERGE uses sentinels "
+        "(\u221e) to avoid checking array bounds."
     ),
 }
 
@@ -87,8 +84,8 @@ BUBBLE_COMPLEXITY = {
     "worst": "\u0398(n^2)",
     "space": "\u0398(1)  -- in place",
     "notes": (
-        "The lecture stresses the swapped flag: if an entire pass performs no "
-        "swaps the array is already sorted and the algorithm exits early."
+        "The swapped flag: if an entire pass performs no swaps, the array is "
+        "already sorted and the algorithm exits early."
     ),
 }
 
@@ -98,7 +95,7 @@ BUBBLE_COMPLEXITY = {
 # ---------------------------------------------------------------------------
 
 def insertion_sort(values: list[int]) -> dict[str, Any]:
-    """Insertion Sort following the lecture pseudocode (slides 22-29).
+    """Insertion Sort.
 
     Pseudocode (1-based):
         for j = 2 to A.length
@@ -116,7 +113,8 @@ def insertion_sort(values: list[int]) -> dict[str, Any]:
     steps.append(
         _snapshot(
             a,
-            "Unsorted array before Insertion Sort. We'll build a sorted left part one card at a time.",
+            "Unsorted array before Insertion Sort. We build a sorted left "
+            "part one key at a time.",
             action="init",
             variables={"n": n},
         )
@@ -127,7 +125,8 @@ def insertion_sort(values: list[int]) -> dict[str, Any]:
         steps.append(
             _snapshot(
                 a,
-                f"Pick key = A[{j}] = {key}. The left part A[0..{j-1}] is already sorted.",
+                f"Pick key = A[{j}] = {key}. The left part A[0..{j-1}] "
+                "is already sorted.",
                 action="select-key",
                 pointers={"j": j, "key": key, "i": j - 1},
                 active=[j],
@@ -142,7 +141,8 @@ def insertion_sort(values: list[int]) -> dict[str, Any]:
             steps.append(
                 _snapshot(
                     a,
-                    f"A[{i}] = {a[i]} is greater than key = {key}, so shift A[{i}] one position right.",
+                    f"A[{i}] = {a[i]} is greater than key = {key}, so "
+                    f"shift A[{i}] one position right.",
                     action="shift",
                     pointers={"j": j, "key": key, "i": i},
                     active=[i],
@@ -185,7 +185,7 @@ def insertion_sort(values: list[int]) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 def bubble_sort(values: list[int]) -> dict[str, Any]:
-    """Bubble Sort with the lecture's ``swapped`` early-exit optimisation."""
+    """Bubble Sort with the swapped early-exit optimisation."""
     a = list(values)
     n = len(a)
     steps: list[dict[str, Any]] = []
@@ -193,7 +193,8 @@ def bubble_sort(values: list[int]) -> dict[str, Any]:
     steps.append(
         _snapshot(
             a,
-            "Unsorted array before Bubble Sort. Each pass bubbles the largest remaining element to the right.",
+            "Unsorted array before Bubble Sort. Each pass bubbles the largest "
+            "remaining element to the right.",
             action="init",
             variables={"n": n},
         )
@@ -204,7 +205,8 @@ def bubble_sort(values: list[int]) -> dict[str, Any]:
         steps.append(
             _snapshot(
                 a,
-                f"Start pass {i + 1}: swapped = False. We bubble through A[0..{n - 1 - i}].",
+                f"Start pass {i + 1}: swapped = False. We bubble through "
+                f"A[0..{n - 1 - i}].",
                 action="pass-start",
                 pointers={"pass": i + 1, "swapped": swapped},
                 sorted_to=n - i,
@@ -230,7 +232,8 @@ def bubble_sort(values: list[int]) -> dict[str, Any]:
                 steps.append(
                     _snapshot(
                         a,
-                        f"A[{j}] = {left_val} > A[{j + 1}] = {right_val}, so swap them.",
+                        f"A[{j}] = {left_val} > A[{j + 1}] = {right_val}, "
+                        "so swap them.",
                         action="swap",
                         pointers={"pass": i + 1, "j": j, "swapped": True},
                         active=[j, j + 1],
@@ -244,7 +247,8 @@ def bubble_sort(values: list[int]) -> dict[str, Any]:
         steps.append(
             _snapshot(
                 a,
-                f"End of pass {i + 1}: largest remaining element is at index {n - 1 - i}. swapped = {swapped}.",
+                f"End of pass {i + 1}: largest remaining element is at "
+                f"index {n - 1 - i}. swapped = {swapped}.",
                 action="pass-end",
                 pointers={"pass": i + 1, "swapped": swapped},
                 sorted_to=n - i,
@@ -255,7 +259,8 @@ def bubble_sort(values: list[int]) -> dict[str, Any]:
             steps.append(
                 _snapshot(
                     a,
-                    "No swaps this pass -> array is already sorted. Early exit via the swapped flag.",
+                    "No swaps this pass -> array is already sorted. Early "
+                    "exit via the swapped flag.",
                     action="early-exit",
                     pointers={"pass": i + 1, "swapped": False},
                     sorted_to=n,
@@ -287,10 +292,11 @@ def _merge_with_sentinels(
     r: int,
     steps: list[dict[str, Any]],
 ) -> None:
-    """MERGE(A, p, q, r) exactly as in the lecture slides.
+    """MERGE(A, p, q, r).
 
-    Copies halves into L and R, appends infinity sentinels to each, then merges
-    back into A. Sentinels remove explicit bounds checks inside the main loop.
+    Copies halves into L and R, appends infinity sentinels to each, then
+    merges back into A. Sentinels remove explicit bounds checks inside the
+    main loop.
     """
     n1 = q - p + 1
     n2 = r - q
@@ -308,7 +314,8 @@ def _merge_with_sentinels(
     steps.append(
         _snapshot(
             a,
-            f"MERGE A[{p}..{q}] with A[{q + 1}..{r}] using sentinels \u221e.",
+            f"MERGE A[{p}..{q}] with A[{q + 1}..{r}] using "
+            f"sentinels \u221e.",
             action="merge-start",
             pointers={"p": p, "q": q, "r": r},
             active=list(range(p, r + 1)),
@@ -328,11 +335,16 @@ def _merge_with_sentinels(
         steps.append(
             _snapshot(
                 a,
-                f"Merged A[{k}] = {a[k]} from {'left' if (a[k] == left[i - 1] and i > 0) or left[i - 1] == a[k] else 'right'} subarray.",
+                f"Merged A[{k}] = {a[k]} from "
+                f"{'left' if (i > 0 and a[k] == left[i - 1]) else 'right'} subarray.",
                 action="merge-write",
                 pointers={"p": p, "q": q, "r": r, "k": k, "i": i, "j": j},
                 active=[k],
-                variables={"k": k, "i": i, "j": j, "L_i": left[i - 1] if i > 0 else None, "R_j": right[j - 1] if j > 0 else None},
+                variables={
+                    "k": k, "i": i, "j": j,
+                    "L_i": left[i - 1] if i > 0 else None,
+                    "R_j": right[j - 1] if j > 0 else None,
+                },
             )
         )
 
@@ -363,7 +375,8 @@ def _merge_sort_recursive(
         steps.append(
             _snapshot(
                 a,
-                f"{indent}COMBINE: merged A[{p}..{q}] and A[{q + 1}..{r}] into sorted A[{p}..{r}].",
+                f"{indent}COMBINE: merged A[{p}..{q}] and "
+                f"A[{q + 1}..{r}] into sorted A[{p}..{r}].",
                 action="merge-done",
                 pointers={"p": p, "q": q, "r": r, "depth": depth},
                 active=list(range(p, r + 1)),
@@ -380,7 +393,8 @@ def merge_sort(values: list[int]) -> dict[str, Any]:
     steps: list[dict[str, Any]] = [
         _snapshot(
             a,
-            "Unsorted array before Merge Sort. Divide & Conquer: split, recurse, merge.",
+            "Unsorted array before Merge Sort. Divide & Conquer: split, "
+            "recurse, merge.",
             action="init",
             variables={"n": n},
         )

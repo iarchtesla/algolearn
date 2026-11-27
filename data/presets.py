@@ -1,12 +1,8 @@
-"""Sample inputs and lecture examples for the web GUI.
+"""Sample inputs and presets for the web GUI.
 
-These presets are extracted from the lecture slides (the input sequence
-(31, 41, 59, 26, 41, 58) appears in slide 7, the stock-price problem appears
-in slide 50, and the graph/traversal concepts are introduced in slides 61-69).
-
-The presets are simple dictionaries that the front end can display as buttons
-or dropdown choices.  The Flask backend simply forwards them to the algorithm
-modules.
+The presets are simple dictionaries that the front end can display as
+buttons or dropdown choices. The Flask backend forwards them to the
+algorithm modules.
 """
 
 from typing import Any
@@ -15,19 +11,19 @@ from typing import Any
 PRESETS: dict[str, list[dict[str, Any]]] = {
     "insertion_sort": [
         {
-            "name": "Lecture example (slide 7)",
+            "name": "Example array",
             "input": [31, 41, 59, 26, 41, 58],
-            "note": "The input sequence from the sorting problem illustration.",
+            "note": "The classic unsorted-to-sorted sorting example.",
         },
         {
             "name": "Small hand-sorted cards",
             "input": [5, 2, 4, 1, 3],
-            "note": "Insertion sort is often introduced like sorting a hand of cards (slide 22).",
+            "note": "Insertion sort introduced like sorting a hand of cards.",
         },
         {
             "name": "Already sorted (best case)",
             "input": [1, 2, 3, 4, 5],
-            "note": "Demonstrates the Theta(n) best case where tj = 1 for every j.",
+            "note": "Demonstrates the Theta(n) best case where t_j = 1 for every j.",
         },
         {
             "name": "Reverse sorted (worst case)",
@@ -39,7 +35,7 @@ PRESETS: dict[str, list[dict[str, Any]]] = {
         {
             "name": "Swapped early-exit example",
             "input": [5, 1, 4, 2, 8],
-            "note": "Illustrates the swapped flag from the lecture.",
+            "note": "Illustrates the swapped flag early-exit optimisation.",
         },
         {
             "name": "Nearly sorted",
@@ -54,7 +50,7 @@ PRESETS: dict[str, list[dict[str, Any]]] = {
     ],
     "merge_sort": [
         {
-            "name": "Lecture style example",
+            "name": "Example array",
             "input": [38, 27, 43, 3, 9, 82, 10],
             "note": "Classic Merge Sort example with divide, conquer and MERGE steps.",
         },
@@ -66,7 +62,7 @@ PRESETS: dict[str, list[dict[str, Any]]] = {
     ],
     "binary_search": [
         {
-            "name": "Lecture style sorted list",
+            "name": "Sorted list example",
             "input": [1, 3, 5, 7, 9, 11, 13, 15],
             "target": 9,
             "note": "Target present in the middle-ish of the array.",
@@ -125,7 +121,7 @@ PRESETS: dict[str, list[dict[str, Any]]] = {
                 "5": [3, 4],
             },
             "start": 0,
-            "note": "Same graph as the BFS preset, but explored depth-first.",
+            "note": "Same graph as the BFS preset, explored depth-first.",
         },
         {
             "name": "Binary tree as graph",
@@ -144,9 +140,9 @@ PRESETS: dict[str, list[dict[str, Any]]] = {
     ],
     "max_subarray_dc": [
         {
-            "name": "Lecture style array",
+            "name": "Example array",
             "input": [13, -3, -25, 20, -3, -16, -23, 18, 20, -7, 12],
-            "note": "Classic maximum subarray example from CLRS-style examples.",
+            "note": "Classic maximum subarray example.",
         },
         {
             "name": "All negatives",
@@ -161,9 +157,9 @@ PRESETS: dict[str, list[dict[str, Any]]] = {
     ],
     "max_profit_stock": [
         {
-            "name": "Volatile Chemical Corporation (lecture slide 50)",
+            "name": "Stock price example",
             "input": [100, 113, 110, 85, 105, 102, 86, 63, 81, 101, 94, 106, 94, 78, 96],
-            "note": "A sample stock-price sequence used to illustrate buying low and selling high.",
+            "note": "A sample stock-price sequence illustrating buying low and selling high.",
         },
         {
             "name": "Small example",

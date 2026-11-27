@@ -1,18 +1,16 @@
-"""Algorithms package extracted from the lecture slides.
+"""Algorithms package for the visual learning studio.
 
-This package contains pure Python implementations of the algorithms covered in
-"Lecture 7 algorithms Midrevision" by Dr. Ayman Youssef Mahgoub.
-
-Each module groups related algorithms and exposes a small, uniform interface so
-the Flask backend can run them step by step:
+Contains pure Python implementations of the algorithms covered in the
+course problem set. Each module groups related algorithms and exposes a
+uniform interface:
 
     from algorithms.sorting import insertion_sort, bubble_sort, merge_sort
     from algorithms.searching import binary_search
     from algorithms.graph import bfs, dfs
     from algorithms.maximum_subarray import max_subarray_dc, max_profit_stock
 
-Design goal: modular by feature/algorithm so a team can explain and defend each
-part independently during the course defence.
+Design goal: modular by feature/algorithm so a team can explain and defend
+each part independently.
 """
 
 from .sorting import insertion_sort, bubble_sort, merge_sort  # noqa: F401

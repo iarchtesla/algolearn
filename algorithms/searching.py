@@ -1,13 +1,13 @@
-"""Searching algorithms from the lecture.
+"""Searching algorithms for the visual learning studio.
 
-Binary Search is covered in slides 54-57 (steps listed in the lecture text).
+Implements Binary Search with interval halving using beg/mid/end pointers.
 
 Every function returns:
 
     {
         "steps": [ ... ],        # rich trace snapshots for the visual GUI
         "result": index or -1,
-        "complexity": {...},     # lecture complexity notes
+        "complexity": {...},     # complexity notes (Omega, Theta, O, space)
     }
 
 Each snapshot carries:
@@ -47,15 +47,15 @@ def _snapshot(
 
 
 def binary_search(values: list[int], target: int) -> dict[str, Any]:
-    """Binary Search as described in the lecture (slides 54-57).
+    """Binary Search.
 
-    Works on a *sorted* list. Repeatedly halves the search interval until the
+    Works on a sorted list. Repeatedly halves the search interval until the
     target is found or the interval is empty.
 
     Returns:
         steps: list of trace snapshots for the web UI.
         result: index of target in the list, or -1 if not found.
-        complexity: lecture-derived complexity notes.
+        complexity: complexity notes (Omega, Theta, O, space).
     """
     a = list(values)
     n = len(a)
@@ -68,7 +68,8 @@ def binary_search(values: list[int], target: int) -> dict[str, Any]:
     steps.append(
         _snapshot(
             a,
-            f"Binary Search start: looking for target = {target} in sorted array A[0..{end}].",
+            f"Binary Search start: looking for target = {target} in sorted "
+            f"array A[0..{end}].",
             action="init",
             pointers={"beg": beg, "end": end, "mid": None, "target": target, "result": result},
             active=[],
@@ -81,7 +82,8 @@ def binary_search(values: list[int], target: int) -> dict[str, Any]:
         steps.append(
             _snapshot(
                 a,
-                f"mid = ({beg} + {end}) // 2 = {mid}. Compare A[{mid}] = {a[mid]} with target = {target}.",
+                f"mid = ({beg} + {end}) // 2 = {mid}. Compare A[{mid}] = "
+                f"{a[mid]} with target = {target}.",
                 action="compare",
                 pointers={"beg": beg, "mid": mid, "end": end, "target": target, "result": result},
                 active=[mid],
@@ -114,7 +116,8 @@ def binary_search(values: list[int], target: int) -> dict[str, Any]:
             steps.append(
                 _snapshot(
                     a,
-                    f"Target {target} is larger than A[{mid}]. Eliminate left half: new interval [{beg}, {end}].",
+                    f"Target {target} is larger than A[{mid}]. Eliminate "
+                    f"left half: new interval [{beg}, {end}].",
                     action="adjust",
                     pointers={"beg": beg, "mid": mid, "end": end, "target": target, "result": result},
                     active=[],
@@ -126,7 +129,8 @@ def binary_search(values: list[int], target: int) -> dict[str, Any]:
             steps.append(
                 _snapshot(
                     a,
-                    f"Target {target} is smaller than A[{mid}]. Eliminate right half: new interval [{beg}, {end}].",
+                    f"Target {target} is smaller than A[{mid}]. Eliminate "
+                    f"right half: new interval [{beg}, {end}].",
                     action="adjust",
                     pointers={"beg": beg, "mid": mid, "end": end, "target": target, "result": result},
                     active=[],
@@ -137,7 +141,8 @@ def binary_search(values: list[int], target: int) -> dict[str, Any]:
     steps.append(
         _snapshot(
             a,
-            f"Search interval empty. Target {target} not found in the array. Result = -1.",
+            f"Search interval empty. Target {target} not found in the array. "
+            f"Result = -1.",
             action="not-found",
             pointers={"beg": beg, "end": end, "target": target, "result": -1},
             active=[],
