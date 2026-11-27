@@ -16,21 +16,21 @@ let autoPaused = false;
 let algorithmsMeta = {};
 let presetsByAlgo = {};
 
-/* ---- Pointer chip colours (named pointers from Python traces) ---- */
+/* ---- Pointer chip colours (theme-aware CSS variables) ---- */
 const PTR_COLORS = {
-  key: "#2563eb", i: "#dc2626", j: "#16a34a",
-  beg: "#f59e0b", mid: "#7c3aed", end: "#dc2626",
-  low: "#0891b2", high: "#db2777",
-  p: "#f59e0b", q: "#7c3aed", r: "#dc2626",
-  current: "#2563eb", neighbour: "#16a34a",
-  start: "#2563eb", target: "#db2777",
-  left_sum: "#0891b2", right_sum: "#db2777",
-  left_low: "#0e7490", left_high: "#0e7490",
-  right_low: "#be185d", right_high: "#be185d",
-  max_left: "#0e7490", max_right: "#be185d",
-  cross_sum: "#d97706", winner: "#2563eb",
-  sum: "#7c3aed", total: "#475569", result: "#15803d",
-  k: "#7c3aed", depth: "#475569", pass: "#475569", swapped: "#dc2626",
+  key: "var(--ptr-key)", i: "var(--ptr-i)", j: "var(--ptr-j)",
+  beg: "var(--ptr-beg)", mid: "var(--ptr-mid)", end: "var(--ptr-end)",
+  low: "var(--ptr-low)", high: "var(--ptr-high)",
+  p: "var(--ptr-p)", q: "var(--ptr-q)", r: "var(--ptr-r)",
+  current: "var(--ptr-current)", neighbour: "var(--ptr-neighbour)",
+  start: "var(--ptr-current)", target: "var(--ptr-high)",
+  left_sum: "var(--ptr-low)", right_sum: "var(--ptr-high)",
+  left_low: "var(--ptr-low)", left_high: "var(--ptr-low)",
+  right_low: "var(--ptr-high)", right_high: "var(--ptr-high)",
+  max_left: "var(--ptr-low)", max_right: "var(--ptr-high)",
+  cross_sum: "var(--ptr-beg)", winner: "var(--ptr-current)",
+  sum: "var(--ptr-mid)", total: "#475569", result: "var(--ptr-j)",
+  k: "var(--ptr-mid)", depth: "#475569", pass: "#475569", swapped: "var(--ptr-i)",
 };
 
 /* ---- Extra input fields per algorithm ---- */
@@ -82,7 +82,78 @@ const resultPanel = document.getElementById("result-panel");
 const resultOutput = document.getElementById("result-output");
 const solutionCodePanel = document.getElementById("solution-code-panel");
 const solutionCodeOutput = document.getElementById("solution-code-output");
+const copyCodeBtn = document.getElementById("copy-code-btn");
 const toastContainer = document.getElementById("toast-container");
+const themeToggle = document.getElementById("theme-toggle");
+const themeToggleIcon = document.getElementById("theme-toggle-icon");
+const themeToggleLabel = document.getElementById("theme-toggle-label");
+const progressFill = document.getElementById("step-progress-fill");
+const progressBar = document.getElementById("step-progress");
+
+/* ---- Theme handling ---- */
+const THEME_KEY = "algo-theme";
+
+function getStoredTheme() {
+  try {
+    const value = localStorage.getItem(THEME_KEY);
+    return value === "dark" || value === "light" ? value : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function systemTheme() {
+  try {
+    if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+      return "dark";
+    }
+  } catch (_) { /* ignore */ }
+  return "light";
+}
+
+function applyTheme(theme, persist) {
+  const dark = theme === "dark";
+  document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+  document.documentElement.style.backgroundColor = dark ? "#070d18" : "#eef2f8";
+  if (themeToggle) {
+    themeToggle.setAttribute("aria-pressed", String(dark));
+    themeToggle.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+    themeToggle.title = dark ? "Switch to light mode" : "Switch to dark mode";
+  }
+  if (themeToggleIcon) themeToggleIcon.textContent = dark ? "☀️" : "🌙";
+  if (themeToggleLabel) themeToggleLabel.textContent = dark ? "Light mode" : "Dark mode";
+  if (persist) {
+    try {
+      localStorage.setItem(THEME_KEY, dark ? "dark" : "light");
+    } catch (_) { /* storage unavailable */ }
+  }
+}
+
+function initTheme() {
+  const initial =
+    getStoredTheme() ||
+    document.documentElement.getAttribute("data-theme") ||
+    systemTheme();
+  applyTheme(initial, false);
+
+  if (themeToggle) {
+    themeToggle.addEventListener("click", () => {
+      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      applyTheme(next, true);
+    });
+  }
+
+  try {
+    if (window.matchMedia) {
+      const mq = window.matchMedia("(prefers-color-scheme: dark)");
+      const onChange = (event) => {
+        if (!getStoredTheme()) applyTheme(event.matches ? "dark" : "light", false);
+      };
+      if (mq.addEventListener) mq.addEventListener("change", onChange);
+      else if (mq.addListener) mq.addListener(onChange);
+    }
+  } catch (_) { /* ignore */ }
+}
 
 /* ---- Helpers ---- */
 function escapeHtml(text) {
@@ -122,44 +193,83 @@ async function api(url, options = {}) {
    Home view
    ================================================================== */
 const CATEGORY_ORDER = ["Sorting", "Searching", "Graph Traversal", "Maximum Subarray"];
-const CATEGORY_ACCENT = {
-  Sorting: "#4f46e5",
-  Searching: "#059669",
-  "Graph Traversal": "#d97706",
-  "Maximum Subarray": "#0891b2",
+const CATEGORY_CLASS = {
+  Sorting: "cat-sorting",
+  Searching: "cat-searching",
+  "Graph Traversal": "cat-graph",
+  "Maximum Subarray": "cat-maxsub",
+};
+const CATEGORY_SHORT = {
+  Sorting: "Sorting",
+  Searching: "Searching",
+  "Graph Traversal": "Graph",
+  "Maximum Subarray": "Max Subarray",
+};
+const ALGO_ICONS = {
+  insertion_sort: "🃏",
+  bubble_sort: "🫧",
+  merge_sort: "🧩",
+  binary_search: "🔍",
+  bfs: "🌊",
+  dfs: "🌀",
+  max_subarray_dc: "📊",
+  max_profit_stock: "💹",
 };
 
-function renderHomeView(meta) {
-  const categories = {};
-  for (const [key, m] of Object.entries(meta)) {
-    (categories[m.category] = categories[m.category] || []).push({ key, ...m });
+/* A compact preview graphic for each home card. */
+function cardMiniViz(item) {
+  if (item.category === "Graph Traversal") {
+    const pts = [[10, 27], [30, 10], [50, 25], [70, 9], [90, 27], [50, 33]];
+    const edges = [[0, 1], [1, 2], [2, 3], [3, 4], [1, 5], [5, 4], [0, 2]];
+    return `<svg class="card-viz card-viz-graph" viewBox="0 0 100 40" aria-hidden="true">
+      ${edges.map(([a, b]) => `<line x1="${pts[a][0]}" y1="${pts[a][1]}" x2="${pts[b][0]}" y2="${pts[b][1]}"/>`).join("")}
+      ${pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.4"/>`).join("")}
+    </svg>`;
   }
+  const nums = (String(item.example || "").match(/-?\d+/g) || [])
+    .slice(0, 12)
+    .map(Number);
+  if (nums.length < 2) return "";
+  const min = Math.min(...nums);
+  const max = Math.max(...nums);
+  const range = Math.max(max - min, 1);
+  const bars = nums
+    .map((v) => `<span style="height:${18 + Math.round(((v - min) / range) * 82)}%"></span>`)
+    .join("");
+  return `<div class="card-viz card-viz-bars" aria-hidden="true">${bars}</div>`;
+}
 
-  const ordered = [
-    ...CATEGORY_ORDER.filter((c) => categories[c]),
-    ...Object.keys(categories).filter((c) => !CATEGORY_ORDER.includes(c)),
-  ];
+function renderHomeView(meta) {
+  const entries = Object.entries(meta).map(([key, item]) => ({ key, ...item }));
+  // Group by category while preserving the registry order inside each group.
+  entries.sort((a, b) => {
+    const ia = CATEGORY_ORDER.indexOf(a.category);
+    const ib = CATEGORY_ORDER.indexOf(b.category);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+  });
 
-  let html = "";
-  for (const cat of ordered) {
-    const accent = CATEGORY_ACCENT[cat] || "#2563eb";
-    html += `<section class="home-category">
-      <h3 class="home-category-title"><span class="dot" style="background:${accent}"></span>${escapeHtml(cat)}</h3>
-      <div class="algo-subgrid">`;
-    for (const item of categories[cat]) {
-      html += `
-        <article class="algo-card" data-algo="${escapeHtml(item.key)}" style="border-left-color:${accent}"
+  algoGrid.innerHTML = entries
+    .map((item) => {
+      const catClass = CATEGORY_CLASS[item.category] || "cat-generic";
+      const catLabel = CATEGORY_SHORT[item.category] || item.category;
+      const icon = ALGO_ICONS[item.key] || "🧮";
+      return `
+        <article class="algo-card ${catClass}" data-algo="${escapeHtml(item.key)}"
                  role="button" tabindex="0" aria-label="Open ${escapeHtml(item.name)}">
+          <div class="card-top">
+            <span class="algo-icon" aria-hidden="true">${icon}</span>
+            <span class="category-badge">${escapeHtml(catLabel)}</span>
+          </div>
           <h3>${escapeHtml(item.name)}</h3>
           <p>${escapeHtml(item.description || "")}</p>
-          <div class="complexity">⏱ ${escapeHtml(item.complexity_summary || "")}</div>
-          <div class="example">e.g. ${escapeHtml(item.example || "")}</div>
-          <span class="card-cta">Open workspace →</span>
+          ${cardMiniViz(item)}
+          <div class="complexity-badge">⏱ ${escapeHtml(item.complexity_summary || "")}</div>
+          <div class="card-foot">
+            <span class="card-cta">Open workspace <span class="arrow" aria-hidden="true">→</span></span>
+          </div>
         </article>`;
-    }
-    html += `</div></section>`;
-  }
-  algoGrid.innerHTML = html;
+    })
+    .join("");
 }
 
 function showHome() {
@@ -194,7 +304,8 @@ async function selectAlgorithm(algoKey) {
   if (workspaceTitle) workspaceTitle.textContent = meta.name;
   if (workspaceBadge) {
     workspaceBadge.textContent = meta.category;
-    workspaceBadge.style.background = CATEGORY_ACCENT[meta.category] || "#2563eb";
+    workspaceBadge.className =
+      "algo-category-badge " + (CATEGORY_CLASS[meta.category] || "cat-generic");
   }
 
   // Complexity card
@@ -323,15 +434,25 @@ async function executeRun() {
 /* ==================================================================
    Run / step state
    ================================================================== */
+function setStepCounter(index) {
+  const total = Number(totalStepsEl.textContent) || 1;
+  currentStepEl.textContent = String(index + 1);
+  if (progressFill) {
+    const pct = total > 0 ? Math.min(100, ((index + 1) / total) * 100) : 0;
+    progressFill.style.width = pct + "%";
+    if (progressBar) progressBar.setAttribute("aria-valuenow", String(Math.round(pct)));
+  }
+}
+
 function initRunFromServer(data) {
   currentRunId = data.run_id;
   currentRunResult = data.result;
-  currentStepEl.textContent = "1";
   totalStepsEl.textContent = String((data.steps_total || 0) + 1);
   stepViewer.classList.remove("hidden");
   hideResult();
 
   const isFinal = (data.steps_total || 0) === 0;
+  setStepCounter(0);
   renderStep(data.step, isFinal);
 
   prevBtn.disabled = true;
@@ -351,7 +472,7 @@ async function stepForward() {
   if (!currentRunId) return null;
   try {
     const data = await api(`/next/${currentRunId}`);
-    currentStepEl.textContent = String(data.step_idx + 1);
+    setStepCounter(data.step_idx);
     renderStep(data.step, data.finished);
     prevBtn.disabled = data.step_idx === 0;
     nextBtn.disabled = data.finished;
@@ -370,7 +491,7 @@ async function stepBack() {
   if (!currentRunId) return;
   try {
     const data = await api(`/prev/${currentRunId}`);
-    currentStepEl.textContent = String(data.step_idx + 1);
+    setStepCounter(data.step_idx);
     renderStep(data.step, false);
     prevBtn.disabled = data.step_idx === 0;
     nextBtn.disabled = false;
@@ -385,7 +506,7 @@ async function stepReset() {
   if (!currentRunId) return;
   try {
     const data = await api(`/reset/${currentRunId}`);
-    currentStepEl.textContent = "1";
+    setStepCounter(0);
     renderStep(data.step, false);
     prevBtn.disabled = true;
     nextBtn.disabled = false;
@@ -601,8 +722,6 @@ function renderGraphStep(step, algo) {
   const inStack = new Set(stack.map(Number));
 
   let svg = `<svg viewBox="0 0 420 280" class="graph-svg" role="img" aria-label="graph visualisation">`;
-  svg += `<defs><marker id="arrow" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
-      <polygon points="0 0, 9 3.5, 0 7" fill="#94a3b8"/></marker></defs>`;
 
   const drawn = new Set();
   for (const u of nodes) {
@@ -615,20 +734,24 @@ function renderGraphStep(step, algo) {
       if (drawn.has(pair)) continue;
       drawn.add(pair);
       const [vx, vy] = pos(vi);
-      svg += `<line x1="${ux}" y1="${uy}" x2="${vx}" y2="${vy}" stroke="#cbd5e1" stroke-width="2"/>`;
+      svg += `<line class="g-edge" x1="${ux}" y1="${uy}" x2="${vx}" y2="${vy}"/>`;
     }
   }
 
   for (let idx = 0; idx < n; idx++) {
     const u = nodes[idx];
     const [ux, uy] = pos(idx);
-    let fill = "#94a3b8";
-    if (u === current) fill = "#2563eb";
-    else if (visited.has(u)) fill = "#16a34a";
-    else if (inQueue.has(u)) fill = "#f59e0b";
-    else if (inStack.has(u)) fill = "#7c3aed";
-    svg += `<circle cx="${ux}" cy="${uy}" r="20" fill="${fill}" stroke="#fff" stroke-width="2.5"/>
-      <text x="${ux}" y="${uy + 5}" text-anchor="middle" fill="#fff" font-weight="700" font-size="13">${u}</text>`;
+    let state = "g-idle";
+    if (u === current) state = "g-current";
+    else if (visited.has(u)) state = "g-visited";
+    else if (inQueue.has(u)) state = "g-queue";
+    else if (inStack.has(u)) state = "g-stack";
+
+    if (u === current) {
+      svg += `<circle class="g-current-ring" cx="${ux}" cy="${uy}" r="27"/>`;
+    }
+    svg += `<circle class="g-node ${state}" cx="${ux}" cy="${uy}" r="20"/>`;
+    svg += `<text class="g-label" x="${ux}" y="${uy + 5}" text-anchor="middle">${u}</text>`;
   }
   svg += `</svg>`;
   visualization.innerHTML = svg;
@@ -794,13 +917,43 @@ speedSlider.addEventListener("input", (e) => {
   }
 });
 
+/* Copy the revealed solution code to the clipboard. */
+if (copyCodeBtn) {
+  copyCodeBtn.addEventListener("click", async () => {
+    const code = solutionCodeOutput.textContent || "";
+    if (!code) return;
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(code);
+      copied = true;
+    } catch (_) {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = code;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        copied = document.execCommand("copy");
+        ta.remove();
+      } catch (_) { copied = false; }
+    }
+    copyCodeBtn.textContent = copied ? "✓ Copied" : "⚠ Copy failed";
+    setTimeout(() => { copyCodeBtn.textContent = "⧉ Copy"; }, 1600);
+  });
+}
+
 /* ==================================================================
    Boot
    ================================================================== */
 async function boot() {
+  initTheme();
+
   homeView.classList.remove("hidden");
   algoWorkspace.classList.add("hidden");
   speedLabel.textContent = `${speedSlider.value} ms`;
+  setStepCounter(0);
 
   try {
     const [meta, presets] = await Promise.all([api("/algorithms"), api("/presets")]);
