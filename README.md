@@ -10,6 +10,10 @@ there's a **light / dark mode** toggle.
 Final results and the **complete Python solution code** are hidden during
 playback and revealed only on the **final step**.
 
+**Algorithms:** insertion sort, bubble sort, merge sort, binary search, BFS, DFS,
+Dijkstra, N-Queens, greedy coin change, roof holes (trapping rainwater), maximum
+subarray and stock profit.
+
 **Stack:** Python + Flask backend · plain HTML/CSS/JavaScript frontend (no build step).
 
 ## Run it

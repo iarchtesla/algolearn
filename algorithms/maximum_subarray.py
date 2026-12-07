@@ -79,7 +79,7 @@ def _find_max_crossing_subarray(
             action="cross-left-start",
             pointers={"low": low, "mid": mid, "high": high, "left_sum": "-inf", "total": 0},
             active=list(range(low, mid + 1)),
-            variables={"i": mid, "total": 0, "left_sum": left_sum, "max_left": max_left},
+            variables={"i": mid, "total": 0, "left_sum": "-inf", "max_left": max_left},
         )
     )
 
@@ -114,7 +114,7 @@ def _find_max_crossing_subarray(
             action="cross-right-start",
             pointers={"low": low, "mid": mid, "high": high, "right_sum": "-inf", "total": 0},
             active=list(range(mid + 1, high + 1)),
-            variables={"j": mid + 1, "total": 0, "right_sum": right_sum, "max_right": max_right},
+            variables={"j": mid + 1, "total": 0, "right_sum": "-inf", "max_right": max_right},
         )
     )
 

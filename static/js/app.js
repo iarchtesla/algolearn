@@ -31,6 +31,14 @@ const PTR_COLORS = {
   cross_sum: "var(--ptr-beg)", winner: "var(--ptr-current)",
   sum: "var(--ptr-mid)", total: "#475569", result: "var(--ptr-j)",
   k: "var(--ptr-mid)", depth: "#475569", pass: "#475569", swapped: "var(--ptr-i)",
+  distance: "var(--ptr-current)", weight: "var(--ptr-mid)",
+  candidate: "var(--ptr-low)", best: "var(--ptr-high)",
+  from: "var(--ptr-current)", to: "var(--ptr-neighbour)",
+  used: "var(--ptr-j)", taken: "var(--ptr-mid)",
+  row: "var(--ptr-i)", col: "var(--ptr-j)", queens: "var(--ptr-current)",
+  conflicts: "var(--ptr-end)", reason: "var(--ptr-high)",
+  left_max: "var(--ptr-low)", right_max: "var(--ptr-high)",
+  trapped: "var(--ptr-mid)",
 };
 
 /* ---- Extra input fields per algorithm ---- */
@@ -43,6 +51,12 @@ const EXTRA_FIELD_DEFS = {
   ],
   dfs: [
     { id: "extra-start", key: "start", label: "Start node", type: "number", placeholder: "e.g. 0" },
+  ],
+  dijkstra: [
+    { id: "extra-start", key: "start", label: "Source node", type: "number", placeholder: "e.g. 0" },
+  ],
+  coin_change: [
+    { id: "extra-amount", key: "amount", label: "Amount", type: "number", placeholder: "e.g. 63" },
   ],
 };
 
@@ -192,18 +206,24 @@ async function api(url, options = {}) {
 /* ==================================================================
    Home view
    ================================================================== */
-const CATEGORY_ORDER = ["Sorting", "Searching", "Graph Traversal", "Maximum Subarray"];
+const CATEGORY_ORDER = ["Sorting", "Searching", "Graph Traversal", "Maximum Subarray", "Backtracking", "Greedy", "Two Pointers"];
 const CATEGORY_CLASS = {
   Sorting: "cat-sorting",
   Searching: "cat-searching",
   "Graph Traversal": "cat-graph",
   "Maximum Subarray": "cat-maxsub",
+  Backtracking: "cat-backtracking",
+  Greedy: "cat-greedy",
+  "Two Pointers": "cat-twopointer",
 };
 const CATEGORY_SHORT = {
   Sorting: "Sorting",
   Searching: "Searching",
   "Graph Traversal": "Graph",
   "Maximum Subarray": "Max Subarray",
+  Backtracking: "Backtracking",
+  Greedy: "Greedy",
+  "Two Pointers": "Two Pointers",
 };
 const ALGO_ICONS = {
   insertion_sort: "🃏",
@@ -212,12 +232,41 @@ const ALGO_ICONS = {
   binary_search: "🔍",
   bfs: "🌊",
   dfs: "🌀",
+  dijkstra: "🧭",
+  nqueens: "♛",
+  coin_change: "🪙",
+  roof_holes: "🏠",
   max_subarray_dc: "📊",
   max_profit_stock: "💹",
 };
 
 /* A compact preview graphic for each home card. */
 function cardMiniViz(item) {
+  if (item.key === "nqueens") {
+    const queens = new Set([1, 7, 8, 14]);
+    return `<div class="card-viz card-viz-board" aria-hidden="true">
+      ${Array.from({ length: 16 }, (_, i) => `<span class="${queens.has(i) ? "q" : ""}"></span>`).join("")}
+    </div>`;
+  }
+  if (item.key === "coin_change") {
+    return `<div class="card-viz card-viz-coins" aria-hidden="true">
+      <span>25</span><span>10</span><span>5</span><span>1</span>
+    </div>`;
+  }
+  if (item.key === "roof_holes") {
+    const roof = [0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1];
+    const water = [0, 0, 1, 0, 1, 2, 1, 0, 0, 1, 0, 0];
+    const peak = Math.max(...roof);
+    const cols = roof.map((v, i) => {
+      const bar = Math.round((v / peak) * 100);
+      const fill = Math.round((water[i] / peak) * 100);
+      return `<span class="roof-mini-col">
+        <span class="roof-mini-water" style="height:${fill}%"></span>
+        <span class="roof-mini-bar" style="height:${bar}%"></span>
+      </span>`;
+    }).join("");
+    return `<div class="card-viz card-viz-roof" aria-hidden="true">${cols}</div>`;
+  }
   if (item.category === "Graph Traversal") {
     const pts = [[10, 27], [30, 10], [50, 25], [70, 9], [90, 27], [50, 33]];
     const edges = [[0, 1], [1, 2], [2, 3], [3, 4], [1, 5], [5, 4], [0, 2]];
@@ -388,19 +437,36 @@ function buildPayload() {
   if (algoKey === "binary_search" && extra.target === undefined) {
     throw new Error("Please enter a target value for Binary Search.");
   }
-  if ((algoKey === "bfs" || algoKey === "dfs") && extra.start === undefined) {
+  if ((algoKey === "bfs" || algoKey === "dfs" || algoKey === "dijkstra") && extra.start === undefined) {
     extra.start = 0;
+  }
+  if (algoKey === "coin_change" && extra.amount === undefined) {
+    throw new Error("Please enter the amount to make with Coin Change.");
   }
 
   let inputValues;
-  if (algoKey === "bfs" || algoKey === "dfs") {
+  if (algoKey === "bfs" || algoKey === "dfs" || algoKey === "dijkstra") {
     try {
       inputValues = JSON.parse(raw);
     } catch (_) {
-      throw new Error('Graph input must be valid JSON, e.g. {"0": [1, 2], "1": [0]}');
+      const sample = algoKey === "dijkstra"
+        ? '{"0": [[1, 4], [2, 1]], "1": [[0, 4]]}'
+        : '{"0": [1, 2], "1": [0]}';
+      throw new Error(`Graph input must be valid JSON, e.g. ${sample}`);
     }
     if (typeof inputValues !== "object" || Array.isArray(inputValues)) {
       throw new Error("Graph input must be a JSON object mapping nodes to neighbour lists.");
+    }
+    if (algoKey === "dijkstra") {
+      const bad = Object.values(inputValues).some((edges) => {
+        if (Array.isArray(edges)) {
+          return edges.some((edge) => !Array.isArray(edge) || edge.length !== 2);
+        }
+        return typeof edges !== "object" || edges === null;
+      });
+      if (bad) {
+        throw new Error("Dijkstra input must map each node to [[neighbour, weight], ...] pairs.");
+      }
     }
   } else {
     inputValues = raw
@@ -408,6 +474,13 @@ function buildPayload() {
       .map((s) => Number(s.trim()))
       .filter((n) => !Number.isNaN(n));
     if (inputValues.length === 0) throw new Error("Please enter at least one numeric value.");
+    if (algoKey === "nqueens") {
+      const n = inputValues[0];
+      if (!Number.isInteger(n) || n < 1 || n > 8) {
+        throw new Error("N-Queens board size must be a whole number between 1 and 8.");
+      }
+      inputValues = [n];
+    }
   }
 
   return { algorithm: algoKey, input: inputValues, ...extra };
@@ -566,6 +639,14 @@ function renderStep(step, isFinal) {
 
   if (algo === "bfs" || algo === "dfs") {
     renderGraphStep(step, algo);
+  } else if (algo === "dijkstra") {
+    renderDijkstraStep(step);
+  } else if (algo === "nqueens") {
+    renderNQueensStep(step);
+  } else if (algo === "coin_change") {
+    renderCoinChangeStep(step);
+  } else if (algo === "roof_holes") {
+    renderRoofHolesStep(step);
   } else if (algo === "binary_search") {
     renderBinarySearch(step);
   } else if (step.array && step.array.length) {
@@ -580,6 +661,7 @@ function renderStep(step, isFinal) {
 function renderVariables(step) {
   const skip = new Set([
     "array", "graph", "order", "queue", "stack", "call_stack", "visited", "L", "R", "result",
+    "distances", "frontier", "water", "coins_used", "solution", "board", "queens", "chosen", "conflicts",
   ]);
   const vars = step.variables || {};
   const lines = [];
@@ -595,7 +677,7 @@ function renderVariables(step) {
 function renderPointers(step) {
   pointerRow.innerHTML = "";
   const ptr = step.pointers || {};
-  const skip = new Set(["graph", "order", "queue", "stack", "call_stack", "visited"]);
+  const skip = new Set(["graph", "order", "queue", "stack", "call_stack", "visited", "distances", "frontier"]);
   for (const [name, val] of Object.entries(ptr)) {
     if (skip.has(name)) continue;
     const chip = document.createElement("span");
@@ -608,15 +690,69 @@ function renderPointers(step) {
 }
 
 /* ---- Final result + solution code (only at the last step) ---- */
+function formatResult(algoKey, result) {
+  if (algoKey === "binary_search") {
+    if (result === -1 || result === null || result === undefined) {
+      return "Target not found in the array (result = -1).\nThe search interval became empty, so the target is not present.";
+    }
+    return `Target found at index ${result}.`;
+  }
+  if (algoKey === "dijkstra" && result && typeof result === "object") {
+    const start = result.start;
+    const distances = result.distances || {};
+    const paths = result.paths || {};
+    const lines = [`Shortest distances from source ${start}:`];
+    Object.keys(distances)
+      .sort((a, b) => Number(a) - Number(b))
+      .forEach((node) => {
+        const d = distances[node];
+        const path = paths[node];
+        const distText = d === null || d === undefined ? "∞ (unreachable)" : d;
+        const pathText = Array.isArray(path) ? `  via ${path.join(" → ")}` : "";
+        lines.push(`  ${node}: ${distText}${pathText}`);
+      });
+    return lines.join("\n");
+  }
+  if (algoKey === "nqueens" && result && typeof result === "object") {
+    const n = result.n || 0;
+    if (!result.found) {
+      return `No solution exists for N = ${n}.\nBacktracking exhausted every possible placement.`;
+    }
+    const solution = result.solution || [];
+    const board = Array.from({ length: n }, () => Array(n).fill("."));
+    solution.forEach(([r, c]) => { board[r][c] = "Q"; });
+    const rows = board.map((row) => row.join(" "));
+    const queenText = solution.map(([r, c]) => `(${r}, ${c})`).join(", ");
+    return [`N = ${n} — solution found`, "", ...rows, "", `Queens: ${queenText}`].join("\n");
+  }
+  if (algoKey === "coin_change" && result && typeof result === "object") {
+    const used = result.coins_used || [];
+    const lines = [];
+    lines.push(`Coins used: ${used.length ? used.join(" + ") : "(none)"}`);
+    lines.push(`Coin count: ${result.count}`);
+    if (!result.exact) {
+      lines.push(`Remaining amount: ${result.remaining} — greedy could not make exact change.`);
+    } else if (result.greedy_is_optimal) {
+      lines.push("Greedy matches the optimal coin count.");
+    } else {
+      lines.push(`Greedy is not optimal: the best solution uses ${result.optimal_count} coins.`);
+    }
+    return lines.join("\n");
+  }
+  if (algoKey === "roof_holes" && result && typeof result === "object") {
+    const water = result.water || [];
+    return `Total water trapped = ${result.total_water} units.\nPer-index water = [${water.join(", ")}]`;
+  }
+  return typeof result === "string" ? result : JSON.stringify(result, null, 2);
+}
+
 function revealFinal(step) {
   let result = currentRunResult;
   if (result === undefined || result === null) {
-    // Fall back to values carried by the final step itself.
     const vars = (step && step.variables) || {};
     result = vars.result !== undefined ? vars.result : vars;
   }
-  resultOutput.textContent =
-    typeof result === "string" ? result : JSON.stringify(result, null, 2);
+  resultOutput.textContent = formatResult(currentAlgoKey, result);
 
   const meta = algorithmsMeta[currentAlgoKey] || {};
   if (meta.solution_code) {
@@ -697,7 +833,10 @@ function renderBinarySearch(step) {
       </div>`;
   });
 
-  visualization.innerHTML = `<div class="bs-visual">${cells}</div>`;
+  const note = step.action === "not-found"
+    ? '<div class="bs-note">Target not found — the search interval is empty.</div>'
+    : "";
+  visualization.innerHTML = `<div class="bs-visual">${cells}</div>${note}`;
 }
 
 function renderGraphStep(step, algo) {
@@ -787,6 +926,220 @@ function statePanel(title, items, kind, label) {
     </div>`;
 }
 
+function renderDijkstraStep(step) {
+  const graph = step.graph || {};
+  const distances = step.distances || {};
+  const visited = new Set((step.visited || []).map(Number));
+  const frontier = step.frontier || [];
+  const frontierNodes = new Set(frontier.map((entry) => Number(entry[0])));
+  const ptr = step.pointers || {};
+  const current = ptr.current !== undefined ? Number(ptr.current) : null;
+  const neighbour = ptr.neighbour !== undefined ? Number(ptr.neighbour) : null;
+
+  const nodes = Object.keys(graph).map(Number).sort((a, b) => a - b);
+  const n = nodes.length;
+  const cx = 210, cy = 138, radius = 92;
+  const pos = (idx) => {
+    const angle = (idx / Math.max(n, 1)) * 2 * Math.PI - Math.PI / 2;
+    return [cx + radius * Math.cos(angle), cy + radius * Math.sin(angle)];
+  };
+
+  const activeEdge = current !== null && neighbour !== null
+    ? `${Math.min(current, neighbour)}-${Math.max(current, neighbour)}`
+    : null;
+
+  let svg = `<svg viewBox="0 0 420 300" class="graph-svg" role="img" aria-label="weighted graph visualisation">`;
+  const drawn = new Set();
+  for (const u of nodes) {
+    const [ux, uy] = pos(nodes.indexOf(u));
+    for (const edge of graph[String(u)] || []) {
+      const v = Number(edge[0]);
+      const weight = Number(edge[1]);
+      const vi = nodes.indexOf(v);
+      if (vi < 0) continue;
+      const pair = `${Math.min(u, v)}-${Math.max(u, v)}`;
+      if (drawn.has(pair)) continue;
+      drawn.add(pair);
+      const [vx, vy] = pos(vi);
+      const cls = pair === activeEdge ? "g-edge g-edge-active" : "g-edge";
+      svg += `<line class="${cls}" x1="${ux}" y1="${uy}" x2="${vx}" y2="${vy}"/>`;
+      const mx = (ux + vx) / 2;
+      const my = (uy + vy) / 2;
+      svg += `<text class="g-weight" x="${mx}" y="${my - 4}" text-anchor="middle">${weight}</text>`;
+    }
+  }
+
+  for (let idx = 0; idx < n; idx++) {
+    const u = nodes[idx];
+    const [ux, uy] = pos(idx);
+    let state = "g-idle";
+    if (u === current) state = "g-current";
+    else if (visited.has(u)) state = "g-visited";
+    else if (frontierNodes.has(u)) state = "g-frontier";
+
+    if (u === current) {
+      svg += `<circle class="g-current-ring" cx="${ux}" cy="${uy}" r="27"/>`;
+    }
+    svg += `<circle class="g-node ${state}" cx="${ux}" cy="${uy}" r="20"/>`;
+    svg += `<text class="g-label" x="${ux}" y="${uy + 5}" text-anchor="middle">${u}</text>`;
+    const d = distances[String(u)];
+    svg += `<text class="g-dist" x="${ux}" y="${uy + 36}" text-anchor="middle">${d === null || d === undefined ? "∞" : d}</text>`;
+  }
+  svg += `</svg>`;
+  visualization.innerHTML = svg;
+
+  const items = nodes.map((u) => {
+    const d = distances[String(u)];
+    let cls = "dist-item";
+    if (visited.has(u)) cls += " visited";
+    else if (u === current) cls += " current";
+    return `<div class="${cls}"><span class="dist-node">${u}</span><span class="dist-value">${d === null || d === undefined ? "∞" : d}</span></div>`;
+  }).join("");
+
+  const frontierText = frontier.length
+    ? frontier.map(([node, d]) => `${node} (${d})`).join(", ")
+    : "empty";
+
+  statePanels.innerHTML = `
+    <div class="state-panel dist-panel">
+      <h5>Shortest distances</h5>
+      <div class="dist-grid">${items}</div>
+    </div>
+    <div class="state-panel">
+      <h5>Frontier</h5>
+      <div class="frontier-text">${frontierText}</div>
+      <div class="state-label">smallest distance first</div>
+    </div>`;
+}
+
+function renderNQueensStep(step) {
+  const n = Number(step.size) || (step.board ? step.board.length : 0);
+  if (!n) {
+    visualization.innerHTML = '<p class="muted-note">(empty board)</p>';
+    return;
+  }
+  const queens = new Set((step.queens || []).map(([r, c]) => `${r},${c}`));
+  const conflicts = new Set((step.conflicts || []).map(([r, c]) => `${r},${c}`));
+  const active = (step.active || [])[0];
+  const activeKey = Array.isArray(active) ? `${active[0]},${active[1]}` : null;
+
+  let cells = "";
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      const key = `${r},${c}`;
+      let cls = "queen-cell";
+      if ((r + c) % 2 === 1) cls += " dark";
+      if (queens.has(key)) cls += " has-queen";
+      if (conflicts.has(key)) cls += " conflict";
+      if (key === activeKey) cls += " current";
+      cells += `<div class="${cls}" title="row ${r}, column ${c}">${queens.has(key) ? "♛" : ""}</div>`;
+    }
+  }
+  visualization.innerHTML = `<div class="queen-board" style="grid-template-columns:repeat(${n}, minmax(0, 1fr));">${cells}</div>`;
+
+  const queenText = (step.queens || []).map(([r, c]) => `(${r},${c})`).join(" ");
+  let panels = `<div class="state-panel">
+      <h5>Placed queens</h5>
+      <div class="queen-list">${queenText || '<span class="empty-note">none yet</span>'}</div>
+    </div>`;
+  if (step.conflicts && step.conflicts.length) {
+    const conflictText = step.conflicts.map(([r, c]) => `(${r},${c})`).join(" ");
+    panels += `<div class="state-panel conflict-panel">
+      <h5>Conflict</h5>
+      <div class="backtrack-text">Attacked by ${conflictText}</div>
+    </div>`;
+  }
+  if (step.backtrack) {
+    panels += `<div class="state-panel backtrack">
+      <h5>⏎ Backtrack</h5>
+      <div class="backtrack-text">Remove the queen and try the next column.</div>
+    </div>`;
+  }
+  statePanels.innerHTML = panels;
+}
+
+function renderCoinChangeStep(step) {
+  const coins = step.coins || [];
+  const chosen = step.chosen || [];
+  const remaining = Number(step.remaining) || 0;
+  const total = remaining + chosen.reduce((sum, coin) => sum + Number(coin), 0);
+  const used = chosen.length;
+  const pct = total > 0
+    ? Math.max(0, Math.min(100, Math.round(((total - remaining) / total) * 100)))
+    : 100;
+
+  const denoms = coins.map((coin) => {
+    const active = Number(step.coin) === Number(coin);
+    const taken = active && step.taken ? `${step.taken}×` : "";
+    return `<div class="coin-denom${active ? " active" : ""}">
+      <span class="coin-face">${coin}</span>
+      <span class="coin-taken">${taken}</span>
+    </div>`;
+  }).join("");
+
+  const chosenChips = chosen.length
+    ? chosen.map((coin) => `<span class="coin-chip">${coin}</span>`).join("")
+    : '<span class="empty-note">none yet</span>';
+
+  visualization.innerHTML = `
+    <div class="coin-visual">
+      <div class="coin-summary">
+        <div class="coin-stat"><span class="k">Amount</span><b>${total}</b></div>
+        <div class="coin-stat"><span class="k">Remaining</span><b>${remaining}</b></div>
+        <div class="coin-stat"><span class="k">Coins used</span><b>${used}</b></div>
+      </div>
+      <div class="coin-progress"><span style="width:${pct}%"></span></div>
+      <div class="coin-denoms">${denoms}</div>
+      <div class="coin-chosen-wrap">
+        <h5>Chosen coins</h5>
+        <div class="coin-chosen">${chosenChips}</div>
+      </div>
+    </div>`;
+}
+
+function renderRoofHolesStep(step) {
+  const heights = step.array || [];
+  const water = step.water || [];
+  const n = heights.length;
+  if (!n) {
+    visualization.innerHTML = '<p class="muted-note">(no roof bars)</p>';
+    return;
+  }
+  const peak = Math.max(...heights, 1);
+  const active = new Set(step.active || []);
+  const left = Number(step.left);
+  const right = Number(step.right);
+  const maxHeight = 170;
+
+  let cols = "";
+  heights.forEach((height, index) => {
+    const barHeight = Math.max(2, Math.round((height / peak) * maxHeight));
+    const waterHeight = Math.round(((water[index] || 0) / peak) * maxHeight);
+    const cls = active.has(index) ? "roof-col active" : "roof-col";
+    cols += `<div class="${cls}">
+      <div class="roof-stack">
+        <div class="roof-water" style="height:${waterHeight}px"></div>
+        <div class="roof-bar" style="height:${barHeight}px"></div>
+      </div>
+      <span class="roof-index">${index}</span>
+      ${index === left ? '<span class="roof-pointer left">L</span>' : ""}
+      ${index === right ? '<span class="roof-pointer right">R</span>' : ""}
+    </div>`;
+  });
+  visualization.innerHTML = `<div class="roof-visual">${cols}</div>`;
+
+  const total = Number(step.total) || 0;
+  statePanels.innerHTML = `
+    <div class="state-panel">
+      <h5>Water trapped</h5>
+      <div class="roof-total">${total} units</div>
+    </div>
+    <div class="state-panel">
+      <h5>Tallest roofs</h5>
+      <div class="roof-max">left_max = ${step.left_max} · right_max = ${step.right_max}</div>
+    </div>`;
+}
+
 /* ==================================================================
    Random input generation
    ================================================================== */
@@ -828,6 +1181,38 @@ function generateRandomInput() {
     customTextarea.value = JSON.stringify(graph);
     const s = document.getElementById("extra-start");
     if (s) s.value = "0";
+  } else if (algo === "dijkstra") {
+    const n = randInt(5, 7);
+    const graph = {};
+    for (let i = 0; i < n; i++) graph[i] = [];
+    for (let i = 1; i < n; i++) {
+      const p = randInt(0, i - 1);
+      const w = randInt(1, 9);
+      graph[i].push([p, w]);
+      graph[p].push([i, w]);
+    }
+    for (let e = 0; e < 3; e++) {
+      const a = randInt(0, n - 1), b = randInt(0, n - 1);
+      if (a !== b && !graph[a].some(([v]) => v === b)) {
+        const w = randInt(1, 9);
+        graph[a].push([b, w]);
+        graph[b].push([a, w]);
+      }
+    }
+    Object.values(graph).forEach((edges) => edges.sort((x, y) => x[0] - y[0]));
+    customTextarea.value = JSON.stringify(graph);
+    const s = document.getElementById("extra-start");
+    if (s) s.value = "0";
+  } else if (algo === "nqueens") {
+    customTextarea.value = String(randInt(4, 6));
+  } else if (algo === "coin_change") {
+    const denoms = [25, 10, 5, 1];
+    customTextarea.value = denoms.join(", ");
+    const a = document.getElementById("extra-amount");
+    if (a) a.value = String(randInt(20, 99));
+  } else if (algo === "roof_holes") {
+    const n = randInt(8, 12);
+    customTextarea.value = Array.from({ length: n }, () => randInt(0, 6)).join(", ");
   } else if (algo === "max_subarray_dc") {
     const n = randInt(8, 12);
     customTextarea.value = Array.from({ length: n }, () => randInt(-20, 20)).join(", ");
